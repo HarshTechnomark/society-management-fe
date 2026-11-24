@@ -14,6 +14,13 @@ import { usePermission } from '@/hooks/usePermission';
 import { visitorsService } from '@/services/visitors.service';
 import { ENTRY_LABEL, ENTRY_TONE, TYPE_LABEL, gateError, plainError, shortDateTime } from './format';
 
+/** The "Show number" result: fetched per click, kept only while this drawer is open (every reveal is audited). */
+type Reveal =
+  | { state: 'idle' | 'loading' }
+  | { state: 'shown'; mobile: string }
+  | { state: 'none' }
+  | { state: 'error'; message: string };
+
 const CONFLICT_TEXT: Record<string, string> = {
   PASS_OVERUSED: 'Admitted offline after the pass was used up',
   PASS_CANCELLED: 'Admitted offline after the pass was cancelled',
@@ -41,7 +48,16 @@ export function EntryDrawer({
   const [exiting, setExiting] = useState(false);
   /** Masked by default; the full number only for `residents.contacts.view` (spec 11.1, module 09 rules). */
   const canReveal = usePermission(PERMISSIONS.residents.contacts.view);
-  const [revealed, setRevealed] = useState(false);
+  const [reveal, setReveal] = useState<Reveal>({ state: 'idle' });
+  const showNumber = async () => {
+    setReveal({ state: 'loading' });
+    try {
+      const mobile = await visitorsService.revealMobile(id);
+      setReveal(mobile ? { state: 'shown', mobile } : { state: 'none' });
+    } catch (err) {
+      setReveal({ state: 'error', message: gateError(err) });
+    }
+  };
   const toast = useToast();
   const e = load.data?.entry;
   return (
@@ -83,11 +99,29 @@ export function EntryDrawer({
           <Section title="Visit">
             <dl>
               <KV label="Mobile">
-                {revealed && e.visitor.mobile ? e.visitor.mobile : (e.visitor.mobileMasked ?? '-')}
-                {canReveal && e.visitor.mobile && !revealed && (
-                  <Button size="xs" variant="glass" className="ml-2" onClick={() => setRevealed(true)}>
-                    Show number
-                  </Button>
+                {reveal.state === 'shown' ? reveal.mobile : (e.visitor.mobileMasked ?? '-')}
+                {canReveal &&
+                  e.visitor.mobileMasked &&
+                  (reveal.state === 'idle' || reveal.state === 'loading') && (
+                    <Button
+                      size="xs"
+                      variant="glass"
+                      className="ml-2"
+                      disabled={reveal.state === 'loading'}
+                      onClick={() => void showNumber()}
+                    >
+                      Show number
+                    </Button>
+                  )}
+                {reveal.state === 'none' && (
+                  <span className="block text-[12.5px] text-muted">
+                    The number is no longer stored for this visitor.
+                  </span>
+                )}
+                {reveal.state === 'error' && (
+                  <span role="alert" className="block text-[12.5px] text-muted">
+                    Could not show the number: {reveal.message}
+                  </span>
                 )}
               </KV>
               <KV label="To">

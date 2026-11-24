@@ -22,8 +22,7 @@ export interface VisitorEntry {
   visitor: {
     id: number;
     name: string;
-    /** The full number for holders of `residents.contacts.view`, the masked one otherwise. */
-    mobile: string | null;
+    /** Always masked (BR-17-59); the full number comes only from `visitorsService.revealMobile`. */
     mobileMasked: string | null;
     visitCount: number;
     lastVisitAt: string | null;

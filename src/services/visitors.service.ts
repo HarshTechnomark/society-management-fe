@@ -5,6 +5,7 @@ import {
   mapDelivery,
   mapEntry,
   mapEntryDetail,
+  mapMobile,
   mapPass,
   mapSummary,
   mapUrl,
@@ -98,6 +99,12 @@ export const visitorsService = {
       if (e instanceof ApiError && e.status === 404) return null;
       throw e;
     }),
+  /**
+   * GET /visitors/entries/:id/mobile (spec 11.1, BR-17-59): the full number, audited server-side on every call, so never
+   * cached. Needs `residents.contacts.view`; null when the visitor was anonymised.
+   */
+  revealMobile: (id: number): Promise<string | null> =>
+    api<unknown>(`/visitors/entries/${id}/mobile`, read).then(mapMobile),
   /** GET /visitors/entries/export (8.11.2): CSV. */
   exportCsv: (q: EntryListQuery = {}) =>
     apiBlob('/visitors/entries/export', { query: pick(q, ENTRY_EXPORT_KEYS) }),

@@ -184,7 +184,13 @@ export function LogTab({
         )}
       </LoadState>
       {openId != null && (
-        <EntryDrawer id={openId} canEdit={canEdit} onClose={() => setOpenId(null)} onChanged={refresh} />
+        <EntryDrawer
+          key={openId}
+          id={openId}
+          canEdit={canEdit}
+          onClose={() => setOpenId(null)}
+          onChanged={refresh}
+        />
       )}
       <ConfirmReason
         open={exiting != null}

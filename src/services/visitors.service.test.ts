@@ -57,13 +57,32 @@ describe('visitor log', () => {
         ...entryRaw(),
         timeline: [{ at: '2026-10-30T12:30:00.000Z', event: 'Arrived', byName: 'Guard' }],
       }),
-      'GET /visitors/entries/9021/photo-url': ok({ url: 'https://files/x.jpg' }),
+      'GET /visitors/entries/9021/photo-url': ok({
+        url: 'https://files/x.jpg',
+        expiresAt: '2026-10-30T12:35:00.000Z',
+      }),
       'GET /visitors/entries/9022/photo-url': err(404, 'PHOTO_NOT_AVAILABLE'),
     });
     const d = await visitorsService.entry(9021);
     expect(d.timeline[0].label).toBe('Arrived');
     expect(await visitorsService.photoUrl(9021)).toBe('https://files/x.jpg');
     expect(await visitorsService.photoUrl(9022)).toBeNull();
+  });
+  it('reveals the full mobile on demand: the number, null when anonymised, errors thrown', async () => {
+    const api = mockApi({
+      'GET /visitors/entries/9021/mobile': ok({ mobile: '9876500678' }),
+      'GET /visitors/entries/9022/mobile': ok({ mobile: null }),
+      'GET /visitors/entries/9023/mobile': err(403, 'FORBIDDEN'),
+    });
+    expect(await visitorsService.revealMobile(9021)).toBe('9876500678');
+    expect(await visitorsService.revealMobile(9022)).toBeNull();
+    await expect(visitorsService.revealMobile(9023)).rejects.toMatchObject({ status: 403 });
+    expect(api.calls.filter(c => c.path === '/visitors/entries/9021/mobile')).toHaveLength(1);
+  });
+  it('keeps only the masked mobile on an entry even if a full one is sent', () => {
+    const e = mapEntry(entryRaw({ visitor: { ...entryRaw().visitor, mobile: '9876500678' } }));
+    expect(e.visitor).not.toHaveProperty('mobile');
+    expect(e.visitor.mobileMasked).toBe('98XXXXX678');
   });
   it('closes a stale entry with reason and version', async () => {
     const api = mockApi({ 'POST /visitors/entries/9021/exit': ok(entryRaw({ status: 'EXITED' })) });

@@ -428,25 +428,64 @@ describe('spec 11.1 details', () => {
     expect(screen.queryByText(/numbers could not be loaded/)).not.toBeInTheDocument();
   });
 
-  it('reveals the full mobile only with residents.contacts.view', async () => {
+  const openRevealDrawer = (mobileReply: Parameters<typeof mockApi>[0][string]) => {
     signInAs([...VIEW, 'residents.contacts.view']);
-    const detail = ok({
-      ...entryRaw({ visitor: { ...entryRaw().visitor, mobile: '9876500678' } }),
-      timeline: [],
-    });
-    mockApi({
+    const api = mockApi({
       'GET /visitors/summary': ok(summaryRaw()),
       'GET /visitors/entries': ok([entryRaw()]),
-      'GET /visitors/entries/9021': detail,
+      'GET /visitors/entries/9021': ok({ ...entryRaw(), timeline: [] }),
       'GET /visitors/entries/9021/photo-url': err(404, 'PHOTO_NOT_AVAILABLE'),
+      'GET /visitors/entries/9021/mobile': mobileReply,
     });
     wrap(<VisitorsScreen />);
+    return api;
+  };
+  const revealCalls = (api: ReturnType<typeof mockApi>) =>
+    api.calls.filter(c => c.method === 'GET' && c.path === '/visitors/entries/9021/mobile').length;
+
+  it('shows the masked mobile and fetches the full one once on Show number', async () => {
+    const api = openRevealDrawer(ok({ mobile: '9876500678' }));
     await userEvent.click(await screen.findByRole('row', { name: 'Open visit of Rahul Mehta' }));
     expect(await screen.findByText('98XXXXX678')).toBeInTheDocument();
     expect(screen.queryByText('9876500678')).not.toBeInTheDocument();
     expect(screen.getByText('The photo is not available.')).toBeInTheDocument();
+    expect(revealCalls(api)).toBe(0);
     await userEvent.click(screen.getByRole('button', { name: 'Show number' }));
-    expect(screen.getByText('9876500678')).toBeInTheDocument();
+    expect(await screen.findByText('9876500678')).toBeInTheDocument();
+    expect(screen.queryByText('98XXXXX678')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show number' })).not.toBeInTheDocument();
+    expect(revealCalls(api)).toBe(1);
+  });
+
+  it('does not keep a revealed number across drawers', async () => {
+    const api = openRevealDrawer(ok({ mobile: '9876500678' }));
+    await userEvent.click(await screen.findByRole('row', { name: 'Open visit of Rahul Mehta' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Show number' }));
+    expect(await screen.findByText('9876500678')).toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /close/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await userEvent.click(screen.getByRole('row', { name: 'Open visit of Rahul Mehta' }));
+    expect(await screen.findByRole('button', { name: 'Show number' })).toBeInTheDocument();
+    expect(screen.queryByText('9876500678')).not.toBeInTheDocument();
+    expect(revealCalls(api)).toBe(1);
+  });
+
+  it('says so when the visitor was anonymised', async () => {
+    openRevealDrawer(ok({ mobile: null }));
+    await userEvent.click(await screen.findByRole('row', { name: 'Open visit of Rahul Mehta' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Show number' }));
+    expect(await screen.findByText('The number is no longer stored for this visitor.')).toBeInTheDocument();
+    expect(screen.getByText('98XXXXX678')).toBeInTheDocument();
+  });
+
+  it('shows a plain message when the reveal fails', async () => {
+    openRevealDrawer(err(404, 'VISITOR_ENTRY_NOT_FOUND'));
+    await userEvent.click(await screen.findByRole('row', { name: 'Open visit of Rahul Mehta' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Show number' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not show the number: This visit no longer exists.',
+    );
+    expect(screen.getByText('98XXXXX678')).toBeInTheDocument();
   });
 
   it('has no reveal button and no Mark exited in the drawer for a viewer', async () => {

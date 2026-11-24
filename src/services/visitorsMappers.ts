@@ -6,7 +6,8 @@
  * - `timeline` items take `at` (or `createdAt`), `label` (or `event`/`action`), `byName`, `note`;
  * - a pass may carry `daysOfWeek` as names (`MON`) or as the stored bitmask (Mon = 1 … Sun = 64);
  * - a delivery may lack `ageHours`, which is then worked out from `receivedAt`;
- * - the photo URL comes as `{ url }` or a plain string.
+ * - the photo URL comes as `{ url, expiresAt }` (or a plain string); only `url` is used, the drawer loads it on open;
+ * - a mobile reveal comes as `{ mobile }`, `null` when the visitor was anonymised.
  */
 import type {
   BlacklistEntry,
@@ -99,7 +100,6 @@ export function mapEntry(raw: unknown): VisitorEntry {
     visitor: {
       id: num(v.id ?? r.visitorId),
       name: str(v.name ?? r.visitorName),
-      mobile: strOrNull(v.mobile ?? r.mobile),
       mobileMasked: strOrNull(v.mobileMasked ?? r.mobileMasked),
       visitCount: num(v.visitCount),
       lastVisitAt: strOrNull(v.lastVisitAt),
@@ -135,6 +135,9 @@ export function mapEntryDetail(raw: unknown): VisitorEntryDetail {
   const base = r.entry ? entry : r;
   return { ...mapEntry(base), timeline: mapTimeline(r.timeline ?? entry.timeline) };
 }
+
+export const mapMobile = (raw: unknown): string | null =>
+  typeof raw === 'string' ? raw : strOrNull(obj(raw).mobile);
 
 export const mapUrl = (raw: unknown): string | null =>
   typeof raw === 'string' ? raw : strOrNull(obj(raw).url ?? obj(raw).downloadUrl);
