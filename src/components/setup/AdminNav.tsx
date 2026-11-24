@@ -37,6 +37,7 @@ const F = PERMISSIONS.finance;
 const AP = PERMISSIONS.approvals.inbox.view;
 const HD = PERMISSIONS.helpdesk;
 const CM = PERMISSIONS.communication;
+const SEC = PERMISSIONS.security;
 
 /** Links to the admin pages that exist today (modules 02, 03, 05, 07 to 14). */
 export const ADMIN_NAV: NavGroup[] = [
@@ -151,6 +152,17 @@ export const ADMIN_NAV: NavGroup[] = [
         href: '/admin/emergency',
         label: 'Emergencies',
         keys: [PERMISSIONS.communication.emergency.create, PERMISSIONS.security.incidents.view],
+      },
+    ],
+  },
+  {
+    title: 'Gate and security',
+    items: [
+      { href: '/admin/visitors', label: 'Visitors and gate', keys: [SEC.visitors.view] },
+      {
+        href: '/admin/security',
+        label: 'Security',
+        keys: [SEC.guards.view, SEC.incidents.view, SEC.accessCards.view],
       },
     ],
   },
