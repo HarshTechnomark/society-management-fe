@@ -90,6 +90,13 @@ function BlacklistDialog({
       onClose={onClose}
       onDone={onDone}
       onSubmit={async () => {
+        if (
+          entry &&
+          f.action === entry.action &&
+          f.reason.trim() === (entry.reason ?? '').trim() &&
+          f.expiresAt === (entry.expiresAt ? entry.expiresAt.slice(0, 10) : '')
+        )
+          return { error: 'Nothing changed.' };
         const e = blacklistErrors(f, !!entry);
         setErrors(e);
         if (Object.keys(e).length) return { error: 'Check the highlighted fields.' };

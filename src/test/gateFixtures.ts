@@ -225,3 +225,13 @@ export const list = (items: unknown[], over: object = {}) => ({
   pagination: { page: 1, limit: 20, total: items.length, totalPages: 1 },
   ...over,
 });
+
+/** Module 17 plan features of a Standard-and-up society (the write buttons hide without them). */
+export const GATE_FEATURES = [
+  'visitor.visitor_types_purpose',
+  'visitor.shift_handover_log',
+  'visitor.guard_patrolling_with_qr_checkpoints',
+  'visitor.incident_reports',
+  'visitor.access_cards_and_key_register',
+  'visitor.blacklist_watchlist',
+];

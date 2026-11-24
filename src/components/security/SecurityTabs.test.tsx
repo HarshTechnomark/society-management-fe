@@ -1,10 +1,20 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { cardRaw, deviceRaw, incidentRaw, keyRaw, roundRaw, shiftRaw, sosRaw } from '@/test/gateFixtures';
+import {
+  GATE_FEATURES,
+  cardRaw,
+  deviceRaw,
+  incidentRaw,
+  keyRaw,
+  roundRaw,
+  shiftRaw,
+  sosRaw,
+} from '@/test/gateFixtures';
 import { err, mockApi, navigationMock, ok, resetAll, search } from '@/test/helpers';
 import { signInAs } from '@/test/residentsHelpers';
 import { ToastProvider } from '@/components/ui/Toast';
+import { entitlementsStore } from '@/lib/entitlements';
 import { SecurityScreen } from './SecurityScreen';
 
 vi.mock('next/navigation', () => navigationMock());
@@ -46,7 +56,7 @@ const reference = () => screen.findByText('req_test');
 
 describe('Guards and devices tab', () => {
   it('shows skeleton rows first, then the empty state with Add device', async () => {
-    signInAs(GUARDS);
+    signInAs(GUARDS, GATE_FEATURES);
     mockApi({ ...base, 'GET /security/guard-devices': ok([]) });
     wrap();
     expect(screen.getAllByTestId('skeleton-row').length).toBeGreaterThan(0);
@@ -54,14 +64,14 @@ describe('Guards and devices tab', () => {
     expect(screen.getAllByRole('button', { name: 'Add device' }).length).toBe(2);
   });
   it('shows ErrorState with the request reference', async () => {
-    signInAs(GUARDS);
+    signInAs(GUARDS, GATE_FEATURES);
     mockApi({ ...base, 'GET /security/guard-devices': err(500, 'INTERNAL_ERROR') });
     wrap();
     expect(await reference()).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
   it('asks for a pairing code with the version and shows it large', async () => {
-    signInAs(GUARDS);
+    signInAs(GUARDS, GATE_FEATURES);
     const api = mockApi({
       ...base,
       'GET /security/guard-devices': ok([deviceRaw({ status: 'PENDING_PAIRING', online: false })]),
@@ -77,7 +87,7 @@ describe('Guards and devices tab', () => {
     expect(api.last('POST', '/security/guard-devices/9/pairing-code')?.body).toEqual({ version: 3 });
   });
   it('resets a guard PIN with the user and the device version', async () => {
-    signInAs(GUARDS);
+    signInAs(GUARDS, GATE_FEATURES);
     const api = mockApi({
       ...base,
       'GET /security/guard-devices': ok([deviceRaw()]),
@@ -95,7 +105,7 @@ describe('Guards and devices tab', () => {
     );
   });
   it('renames a device and makes it roving', async () => {
-    signInAs(GUARDS);
+    signInAs(GUARDS, GATE_FEATURES);
     const api = mockApi({
       ...base,
       'GET /security/guard-devices': ok([deviceRaw({ gate: { id: 1, name: 'Main Gate' } })]),
@@ -121,7 +131,7 @@ describe('Guards and devices tab', () => {
 
 describe('Roster tab', () => {
   it('asks for the week as ISO instants in India time', async () => {
-    signInAs(GUARDS);
+    signInAs(GUARDS, GATE_FEATURES);
     const api = mockApi({ ...base, 'GET /security/guard-shifts': ok([]) });
     wrap('roster');
     expect(await screen.findByText('No shifts this week')).toBeInTheDocument();
@@ -132,19 +142,19 @@ describe('Roster tab', () => {
     expect(screen.getAllByRole('button', { name: 'Add shifts' })).toHaveLength(2);
   });
   it('shows ErrorState with the reference', async () => {
-    signInAs(GUARDS);
+    signInAs(GUARDS, GATE_FEATURES);
     mockApi({ ...base, 'GET /security/guard-shifts': err(500, 'INTERNAL_ERROR') });
     wrap('roster');
     expect(await reference()).toBeInTheDocument();
   });
   it('shows the upgrade card when shift handover is not in the plan', async () => {
-    signInAs(GUARDS);
+    signInAs(GUARDS, GATE_FEATURES);
     mockApi({ ...base, 'GET /security/guard-shifts': err(402, 'FEATURE_NOT_IN_PLAN') });
     wrap('roster');
     expect(await screen.findByText(/The shift roster is not available in your plan/)).toBeInTheDocument();
   });
   it('adds shifts in bulk for the ticked days', async () => {
-    signInAs(GUARDS);
+    signInAs(GUARDS, GATE_FEATURES);
     const api = mockApi({
       ...base,
       'GET /security/guard-shifts': ok([]),
@@ -167,7 +177,7 @@ describe('Roster tab', () => {
     expect(String(body.shifts[0].plannedStart)).toMatch(/T08:00:00\+05:30$/);
   });
   it('shows missed chips and handover notes, and cancels a scheduled shift', async () => {
-    signInAs(GUARDS);
+    signInAs(GUARDS, GATE_FEATURES);
     const now = new Date().toISOString();
     const api = mockApi({
       ...base,
@@ -225,7 +235,7 @@ describe('Patrol tab', () => {
     'GET /security/patrol-plans': ok({ plans: [], version: 0 }),
   };
   it('shows empty states with their actions and asks rounds in ISO instants', async () => {
-    signInAs(GUARDS);
+    signInAs(GUARDS, GATE_FEATURES);
     const api = mockApi({
       ...base,
       'GET /security/patrol-checkpoints': ok([]),
@@ -245,7 +255,7 @@ describe('Patrol tab', () => {
     expect(q.get('to')).toMatch(/T23:59:59\+05:30$/);
   });
   it('opens Print QR and clears the NFC tag on edit with null', async () => {
-    signInAs(GUARDS);
+    signInAs(GUARDS, GATE_FEATURES);
     const api = mockApi({
       ...base,
       ...patrol,
@@ -271,7 +281,7 @@ describe('Patrol tab', () => {
     );
   });
   it('saves a new plan with PUT and the setting version', async () => {
-    signInAs(GUARDS);
+    signInAs(GUARDS, GATE_FEATURES);
     const api = mockApi({
       ...base,
       ...patrol,
@@ -302,7 +312,7 @@ describe('Patrol tab', () => {
     );
   });
   it('opens the round drawer with checkpoints and scans', async () => {
-    signInAs(GUARDS);
+    signInAs(GUARDS, GATE_FEATURES);
     mockApi({
       ...base,
       ...patrol,
@@ -338,7 +348,7 @@ describe('Patrol tab', () => {
     expect(within(drawer).getByText(/8 m away · Water leak/)).toBeInTheDocument();
   });
   it('shows ErrorState with the reference for rounds', async () => {
-    signInAs(GUARDS);
+    signInAs(GUARDS, GATE_FEATURES);
     mockApi({ ...base, ...patrol, 'GET /security/patrol-rounds': err(500, 'INTERNAL_ERROR') });
     wrap('patrol');
     expect(await reference()).toBeInTheDocument();
@@ -347,7 +357,7 @@ describe('Patrol tab', () => {
 
 describe('Incidents tab', () => {
   it('shows the empty state with Report incident, skeleton first', async () => {
-    signInAs(INC);
+    signInAs(INC, GATE_FEATURES);
     mockApi({ ...base, 'GET /security/incidents': ok([]) });
     wrap();
     expect(screen.getAllByTestId('skeleton-row').length).toBeGreaterThan(0);
@@ -355,7 +365,7 @@ describe('Incidents tab', () => {
     expect(screen.getAllByRole('button', { name: 'Report incident' }).length).toBe(2);
   });
   it('shows the upgrade card and ErrorState with the reference', async () => {
-    signInAs(INC);
+    signInAs(INC, GATE_FEATURES);
     mockApi({ ...base, 'GET /security/incidents': err(402, 'FEATURE_NOT_IN_PLAN') });
     const { unmount } = wrap();
     expect(await screen.findByText(/Incident reports is not available in your plan/)).toBeInTheDocument();
@@ -365,7 +375,7 @@ describe('Incidents tab', () => {
     expect(await reference()).toBeInTheDocument();
   });
   it('reports an incident with an Idempotency-Key', async () => {
-    signInAs(INC);
+    signInAs(INC, GATE_FEATURES);
     const api = mockApi({
       ...base,
       'GET /security/incidents': ok([]),
@@ -390,7 +400,7 @@ describe('Incidents tab', () => {
     expect(new Headers(init?.headers).get('Idempotency-Key')).toBeTruthy();
   });
   it('unassigns and raises severity in one PATCH; filters by severity', async () => {
-    signInAs(INC);
+    signInAs(INC, GATE_FEATURES);
     const assigned = incidentRaw({ assignedToUserId: 88, assignedToName: 'Pradeep Singh' });
     const api = mockApi({
       ...base,
@@ -416,7 +426,7 @@ describe('Incidents tab', () => {
     );
   });
   it('shows evidence photos and the timeline in the drawer', async () => {
-    signInAs(INC);
+    signInAs(INC, GATE_FEATURES);
     const withFiles = incidentRaw({
       files: [{ fileId: 5, url: 'https://files.example/5.jpg', name: 'cctv.jpg' }],
       timeline: [
@@ -443,20 +453,20 @@ describe('Incidents tab', () => {
 
 describe('SOS tab', () => {
   it('shows the history empty state with Raise SOS', async () => {
-    signInAs(INC);
+    signInAs(INC, GATE_FEATURES);
     mockApi({ ...base, 'GET /security/sos': ok([]) });
     wrap('sos');
     expect(await screen.findByText('No SOS alerts yet')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Raise SOS' }).length).toBe(2);
   });
   it('shows ErrorState with the reference for open alerts and history', async () => {
-    signInAs(INC);
+    signInAs(INC, GATE_FEATURES);
     mockApi({ ...base, 'GET /security/sos': err(500, 'INTERNAL_ERROR') });
     wrap('sos');
     await waitFor(() => expect(screen.getAllByText('req_test')).toHaveLength(2));
   });
   it('asks open alerts by status, oldest first', async () => {
-    signInAs(INC);
+    signInAs(INC, GATE_FEATURES);
     const api = mockApi({ ...base, 'GET /security/sos': ok([]) });
     wrap('sos');
     await screen.findByText('No SOS alerts yet');
@@ -467,7 +477,7 @@ describe('SOS tab', () => {
     expect(statuses).toEqual(expect.arrayContaining(['RAISED:asc', 'ACKNOWLEDGED:asc']));
   });
   it('raises an SOS for a common place', async () => {
-    signInAs(INC);
+    signInAs(INC, GATE_FEATURES);
     const api = mockApi({
       ...base,
       'GET /security/sos': ok([]),
@@ -489,7 +499,7 @@ describe('SOS tab', () => {
     );
   });
   it('shows the history and the detail timeline', async () => {
-    signInAs(INC);
+    signInAs(INC, GATE_FEATURES);
     const closed = sosRaw({
       status: 'RESOLVED',
       acknowledgedByName: 'Pradeep Singh',
@@ -519,7 +529,7 @@ describe('SOS tab', () => {
 
 describe('Access cards tab', () => {
   it('shows the empty state with Issue card, the upgrade card and ErrorState', async () => {
-    signInAs(CARDS);
+    signInAs(CARDS, GATE_FEATURES);
     mockApi({ ...base, 'GET /security/access-cards': ok([]) });
     const first = wrap();
     expect(await screen.findByText('No cards')).toBeInTheDocument();
@@ -536,7 +546,7 @@ describe('Access cards tab', () => {
     expect(await reference()).toBeInTheDocument();
   });
   it('returns a card with a deduction in paise', async () => {
-    signInAs(CARDS);
+    signInAs(CARDS, GATE_FEATURES);
     const api = mockApi({
       ...base,
       'GET /security/access-cards': ok([cardRaw()]),
@@ -558,7 +568,7 @@ describe('Access cards tab', () => {
     );
   });
   it('refuses a deduction above the deposit without calling the API', async () => {
-    signInAs(CARDS);
+    signInAs(CARDS, GATE_FEATURES);
     const api = mockApi({ ...base, 'GET /security/access-cards': ok([cardRaw()]) });
     wrap();
     await userEvent.click(await screen.findByRole('button', { name: 'Return' }));
@@ -570,7 +580,7 @@ describe('Access cards tab', () => {
     expect(api.last('POST', '/security/access-cards/12/return')).toBeUndefined();
   });
   it('reports a card lost with a replacement fee', async () => {
-    signInAs(CARDS);
+    signInAs(CARDS, GATE_FEATURES);
     const api = mockApi({
       ...base,
       'GET /security/access-cards': ok([cardRaw()]),
@@ -595,7 +605,7 @@ describe('Access cards tab', () => {
     );
   });
   it('cancels a card waiting for its deposit', async () => {
-    signInAs(CARDS);
+    signInAs(CARDS, GATE_FEATURES);
     const api = mockApi({
       ...base,
       'GET /security/access-cards': ok([cardRaw({ status: 'PENDING_DEPOSIT' })]),
@@ -618,7 +628,7 @@ describe('Access cards tab', () => {
 
 describe('Key register tab', () => {
   it('asks keys out by due time and shows the empty state with Issue key', async () => {
-    signInAs(CARDS);
+    signInAs(CARDS, GATE_FEATURES);
     const api = mockApi({
       ...base,
       'GET /security/access-cards': ok([]),
@@ -634,7 +644,7 @@ describe('Key register tab', () => {
     await waitFor(() => expect(queryOf(api, '/security/key-register')?.get('overdueOnly')).toBe('true'));
   });
   it('shows the upgrade card and ErrorState with the reference', async () => {
-    signInAs(CARDS);
+    signInAs(CARDS, GATE_FEATURES);
     mockApi({ ...base, 'GET /security/key-register': err(402, 'FEATURE_NOT_IN_PLAN') });
     const first = wrap('keys');
     expect(
@@ -646,7 +656,7 @@ describe('Key register tab', () => {
     expect(await reference()).toBeInTheDocument();
   });
   it('issues a key to a vendor with the mobile and an Idempotency-Key', async () => {
-    signInAs(CARDS);
+    signInAs(CARDS, GATE_FEATURES);
     const api = mockApi({
       ...base,
       'GET /security/key-register': ok([]),
@@ -677,7 +687,7 @@ describe('Key register tab', () => {
     expect(new Headers(init?.headers).get('Idempotency-Key')).toBeTruthy();
   });
   it('reports a key lost with a note and the version', async () => {
-    signInAs(CARDS);
+    signInAs(CARDS, GATE_FEATURES);
     const api = mockApi({
       ...base,
       'GET /security/key-register': ok([keyRaw()]),
@@ -695,5 +705,157 @@ describe('Key register tab', () => {
         version: 1,
       }),
     );
+  });
+});
+
+describe('plan gates and form checks', () => {
+  const ALL_SECURITY = [...GUARDS, ...INC, ...CARDS];
+  const starter = (limit: number | null) =>
+    entitlementsStore.set({
+      planCode: 'STARTER',
+      status: 'ACTIVE',
+      generation: 1,
+      features: [],
+      readOnlyFeatures: [],
+      flags: {},
+      limits: { 'limit.guard_devices': { limit, used: 0 } },
+    });
+
+  it('shows the upgrade card, not Add device, when the plan allows no guard devices', async () => {
+    signInAs([...GUARDS, 'settings.subscription.view'], []);
+    starter(0);
+    mockApi({ ...base, 'GET /security/guard-devices': ok([]) });
+    wrap();
+    expect(await screen.findByText(/Guard devices is not part of your current plan/)).toBeInTheDocument();
+    expect(screen.queryByText('No gate devices')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add device' })).not.toBeInTheDocument();
+  });
+
+  it('switches to the upgrade card when Add device answers 402 with a limit of 0', async () => {
+    signInAs(GUARDS, GATE_FEATURES);
+    mockApi({
+      ...base,
+      'GET /security/guard-devices': ok([]),
+      'POST /security/guard-devices': err(402, 'USAGE_LIMIT_EXCEEDED', [
+        { field: 'limitKey', message: 'limit.guard_devices', limit: 0, used: 0, requested: 1 },
+      ]),
+    });
+    wrap();
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Add device' }))[0]);
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/^Name/), 'Gate 3 tablet');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add device' }));
+    expect(await screen.findByText(/Guard devices is not available in your plan/)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add device' })).not.toBeInTheDocument();
+  });
+
+  it('hides Add shifts, Report incident, Issue card and Issue key on Starter', async () => {
+    signInAs(ALL_SECURITY, []);
+    const plan = err(402, 'FEATURE_NOT_IN_PLAN');
+    mockApi({
+      ...base,
+      'GET /security/guard-shifts': plan,
+      'GET /security/incidents': plan,
+      'GET /security/access-cards': plan,
+      'GET /security/key-register': plan,
+    });
+    const views: [string, string][] = [
+      ['roster', 'Add shifts'],
+      ['incidents', 'Report incident'],
+      ['cards', 'Issue card'],
+      ['keys', 'Issue key'],
+    ];
+    for (const [tab, label] of views) {
+      const r = wrap(tab);
+      expect(await screen.findByText(/is not available in your plan/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: label })).not.toBeInTheDocument();
+      r.unmount();
+    }
+  });
+
+  it('offers only holders of security.incidents.edit as incident assignees', async () => {
+    signInAs(INC, GATE_FEATURES);
+    const open = incidentRaw();
+    mockApi({
+      ...base,
+      'GET /members': ok([
+        {
+          id: 1,
+          userId: 88,
+          name: 'Pradeep Singh',
+          role: { id: 3, key: 'security_head', name: 'Security head' },
+        },
+        { id: 2, userId: 89, name: 'Ravi Kumar', role: { id: 4, key: 'treasurer', name: 'Treasurer' } },
+      ]),
+      'GET /roles': ok([
+        { id: 3, key: 'security_head', name: 'Security head', memberCount: 1 },
+        { id: 4, key: 'treasurer', name: 'Treasurer', memberCount: 1 },
+        { id: 5, key: 'unused', name: 'Unused', memberCount: 0 },
+      ]),
+      'GET /roles/3': ok({ id: 3, permissionKeys: ['security.incidents.view', 'security.incidents.edit'] }),
+      'GET /roles/4': ok({ id: 4, permissionKeys: ['security.incidents.view'] }),
+      'GET /security/incidents': ok([open]),
+      'GET /security/incidents/61': ok(open),
+    });
+    wrap('incidents');
+    await userEvent.click(await screen.findByRole('button', { name: 'Bicycle stolen from B wing' }));
+    const drawer = await screen.findByRole('dialog');
+    expect(await within(drawer).findByRole('option', { name: 'Pradeep Singh' })).toBeInTheDocument();
+    expect(within(drawer).queryByRole('option', { name: 'Ravi Kumar' })).not.toBeInTheDocument();
+  });
+
+  it('checks the rounds range before calling: over 31 days shows a field message', async () => {
+    signInAs(GUARDS, GATE_FEATURES);
+    const api = mockApi({
+      ...base,
+      'GET /security/patrol-checkpoints': ok([]),
+      'GET /security/patrol-plans': ok({ plans: [], version: 0 }),
+      'GET /security/patrol-rounds': ok({
+        items: [],
+        compliance: { rounds: 0, completed: 0, partial: 0, missed: 0, scanPct: null },
+      }),
+    });
+    wrap('patrol');
+    expect(await screen.findByText('No rounds in these days')).toBeInTheDocument();
+    const calls = () =>
+      api.fn.mock.calls.filter(c => String(c[0]).includes('/security/patrol-rounds')).length;
+    const before = calls();
+    const from = screen.getByLabelText('From');
+    await userEvent.clear(from);
+    await userEvent.type(from, '2026-01-01');
+    const to = screen.getByLabelText(/^To/);
+    await userEvent.clear(to);
+    await userEvent.type(to, '2026-03-01');
+    expect(await screen.findByText('Choose a range of up to 31 days.')).toBeInTheDocument();
+    expect(to).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText(/Something went wrong/)).not.toBeInTheDocument();
+    expect(calls()).toBe(before);
+  });
+
+  it('Issue key with an empty tag shows the tag error', async () => {
+    signInAs(CARDS, GATE_FEATURES);
+    const api = mockApi({ ...base, 'GET /security/key-register': ok([]) });
+    wrap('keys');
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Issue key' }))[0]);
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/^Key/), 'Terrace door');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Issue key' }));
+    expect(await within(dialog).findByText('Enter the tag number.')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/^Tag number/)).toHaveAttribute('aria-invalid', 'true');
+    expect(api.last('POST', '/security/key-register')).toBeUndefined();
+  });
+
+  it('Add shifts with nothing filled names the guard and the days', async () => {
+    signInAs(GUARDS, GATE_FEATURES);
+    const api = mockApi({ ...base, 'GET /security/guard-shifts': ok([]) });
+    wrap('roster');
+    await screen.findByText('No shifts this week');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Add shifts' })[0]);
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add shifts' }));
+    expect(await within(dialog).findByText('Choose a guard.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Tick at least one day.')).toBeInTheDocument();
+    expect(api.last('POST', '/security/guard-shifts')).toBeUndefined();
   });
 });

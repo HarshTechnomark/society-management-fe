@@ -11,6 +11,9 @@ import { Select } from '@/components/ui/Select';
 import { useToast } from '@/components/ui/Toast';
 import { useCountdown } from '@/hooks/useCountdown';
 import { useLoad } from '@/hooks/useLoad';
+import { ApiError } from '@/lib/apiClient';
+import { useEntitlements } from '@/lib/entitlements';
+import { PlanLocked } from '@/components/subscription/FeatureGate';
 import { securityService } from '@/services/security.service';
 import type { GuardDevice, PairingCode } from '@/types/security';
 import { LoadState, Table, td, tr } from '@/components/visitors/common';
@@ -56,9 +59,11 @@ export function PairingCodeModal({
 function AddDeviceDialog({
   onClose,
   onCreated,
+  onNoDevicesInPlan,
 }: {
   onClose: () => void;
   onCreated: (name: string, code: PairingCode) => void;
+  onNoDevicesInPlan: () => void;
 }) {
   const { gates } = usePlaces();
   const [name, setName] = useState('');
@@ -87,6 +92,10 @@ function AddDeviceDialog({
           onCreated(d.name || n, d);
           return {};
         } catch (e) {
+          if (isZeroDeviceLimit(e)) {
+            onNoDevicesInPlan();
+            return {};
+          }
           setErrors(fieldErrorsOf(e));
           return { error: gateError(e) };
         }
@@ -112,6 +121,15 @@ function AddDeviceDialog({
       <GateSelect gates={gates} value={gate} onChange={setGate} error={errors.gateNodeId} />
     </FormDialog>
   );
+}
+
+const DEVICE_LIMIT = 'limit.guard_devices';
+
+/** A 402 `USAGE_LIMIT_EXCEEDED` for guard devices on a plan that allows none (BR-17-2: "0 of 0"). */
+function isZeroDeviceLimit(e: unknown): boolean {
+  if (!(e instanceof ApiError) || e.status !== 402 || e.code !== 'USAGE_LIMIT_EXCEEDED') return false;
+  const detail = e.errors?.find(x => x.message === DEVICE_LIMIT) as { limit?: number | null } | undefined;
+  return detail?.limit === 0;
 }
 
 /** Rename a device or move it to another gate (8.13.2 PATCH; empty gate = roving). */
@@ -183,6 +201,12 @@ export function DevicesTab({
     null,
   );
   const [busy, setBusy] = useState<number | null>(null);
+  // The plan's guard-device limit (module 04 entitlements, for holders of settings.subscription.view), or learnt from
+  // the 402 of Add device. 0 means the plan has no gate devices: show the upgrade card, not "Add device".
+  const entitlements = useEntitlements();
+  const [refusedByPlan, setRefusedByPlan] = useState(false);
+  const noDevicesInPlan = refusedByPlan || entitlements?.limits?.[DEVICE_LIMIT]?.limit === 0;
+  const canAdd = canCreate && !noDevicesInPlan;
 
   const newCode = async (d: GuardDevice) => {
     setBusy(d.id);
@@ -201,101 +225,105 @@ export function DevicesTab({
     <div>
       <Section
         title="Gate devices"
-        action={canCreate ? <Button onClick={() => setAdding(true)}>Add device</Button> : undefined}
+        action={canAdd ? <Button onClick={() => setAdding(true)}>Add device</Button> : undefined}
       >
-        <LoadState
-          load={load}
-          feature="Guard devices"
-          isEmpty={d => d.length === 0}
-          empty={{
-            title: 'No gate devices',
-            text: 'Add the gate tablet, then pair it with the code shown.',
-            action: canCreate ? <Button onClick={() => setAdding(true)}>Add device</Button> : undefined,
-          }}
-        >
-          {devices => (
-            <Table
-              caption="Gate devices"
-              head={['Device', 'Gate', 'Status', 'Last seen', 'Guards with a PIN', '']}
-            >
-              {devices.map(d => (
-                <tr key={d.id} className={tr}>
-                  <td className={td}>
-                    <span className="flex items-center gap-2 font-semibold">
-                      <span
-                        aria-label={d.online ? 'Online' : 'Offline'}
-                        role="img"
-                        className={`h-2.5 w-2.5 rounded-full ${d.online ? 'bg-[#1f8a5b]' : 'bg-black/25'}`}
-                      />
-                      {d.name}
-                    </span>
-                    <span className="block text-[12.5px] text-muted">
-                      {[
-                        d.deviceType === 'PHONE' ? 'Phone' : 'Tablet',
-                        d.appVersion ? `v${d.appVersion}` : null,
-                        d.pendingQueueSize > 0 ? `${d.pendingQueueSize} waiting to sync` : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
-                  </td>
-                  <td className={td}>{d.gate?.name ?? 'Roving'}</td>
-                  <td className={td}>
-                    <Chip tone={DEVICE_TONE[d.status]}>{DEVICE_LABEL[d.status]}</Chip>
-                  </td>
-                  <td className={td}>{d.lastSeenAt ? `${age(d.lastSeenAt)} ago` : 'Never'}</td>
-                  <td className={td}>
-                    {d.enrolledGuards.length === 0 ? (
-                      '-'
-                    ) : (
-                      <ul className="flex flex-col gap-1">
-                        {d.enrolledGuards.map(g => (
-                          <li key={g.userId} className="flex flex-wrap items-center gap-1.5 text-[13px]">
-                            {g.name}
-                            {g.pinLocked && <Chip tone="bad">Locked</Chip>}
-                            {canEdit && d.status !== 'REVOKED' && (
-                              <Button
-                                size="xs"
-                                variant="ghost"
-                                onClick={() => setResetting({ device: d, userId: g.userId, name: g.name })}
-                              >
-                                Reset PIN
-                              </Button>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </td>
-                  <td className={`${td} whitespace-nowrap text-right`}>
-                    {d.status !== 'REVOKED' && canEdit && (
-                      <>
-                        <Button size="xs" variant="ghost" onClick={() => setEditing(d)}>
-                          Edit
-                        </Button>{' '}
-                      </>
-                    )}
-                    {d.status !== 'REVOKED' && canEdit && (
-                      <Button
-                        size="xs"
-                        variant="glass"
-                        loading={busy === d.id}
-                        onClick={() => void newCode(d)}
-                      >
-                        {d.status === 'ACTIVE' ? 'Re-pair' : 'Pairing code'}
-                      </Button>
-                    )}{' '}
-                    {d.status !== 'REVOKED' && canDelete && (
-                      <Button size="xs" variant="danger-soft" onClick={() => setRevoking(d)}>
-                        Revoke
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </Table>
-          )}
-        </LoadState>
+        {noDevicesInPlan && load.data?.length === 0 ? (
+          <PlanLocked title="Guard devices" />
+        ) : (
+          <LoadState
+            load={load}
+            feature="Guard devices"
+            isEmpty={d => d.length === 0}
+            empty={{
+              title: 'No gate devices',
+              text: 'Add the gate tablet, then pair it with the code shown.',
+              action: canAdd ? <Button onClick={() => setAdding(true)}>Add device</Button> : undefined,
+            }}
+          >
+            {devices => (
+              <Table
+                caption="Gate devices"
+                head={['Device', 'Gate', 'Status', 'Last seen', 'Guards with a PIN', '']}
+              >
+                {devices.map(d => (
+                  <tr key={d.id} className={tr}>
+                    <td className={td}>
+                      <span className="flex items-center gap-2 font-semibold">
+                        <span
+                          aria-label={d.online ? 'Online' : 'Offline'}
+                          role="img"
+                          className={`h-2.5 w-2.5 rounded-full ${d.online ? 'bg-[#1f8a5b]' : 'bg-black/25'}`}
+                        />
+                        {d.name}
+                      </span>
+                      <span className="block text-[12.5px] text-muted">
+                        {[
+                          d.deviceType === 'PHONE' ? 'Phone' : 'Tablet',
+                          d.appVersion ? `v${d.appVersion}` : null,
+                          d.pendingQueueSize > 0 ? `${d.pendingQueueSize} waiting to sync` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    </td>
+                    <td className={td}>{d.gate?.name ?? 'Roving'}</td>
+                    <td className={td}>
+                      <Chip tone={DEVICE_TONE[d.status]}>{DEVICE_LABEL[d.status]}</Chip>
+                    </td>
+                    <td className={td}>{d.lastSeenAt ? `${age(d.lastSeenAt)} ago` : 'Never'}</td>
+                    <td className={td}>
+                      {d.enrolledGuards.length === 0 ? (
+                        '-'
+                      ) : (
+                        <ul className="flex flex-col gap-1">
+                          {d.enrolledGuards.map(g => (
+                            <li key={g.userId} className="flex flex-wrap items-center gap-1.5 text-[13px]">
+                              {g.name}
+                              {g.pinLocked && <Chip tone="bad">Locked</Chip>}
+                              {canEdit && d.status !== 'REVOKED' && (
+                                <Button
+                                  size="xs"
+                                  variant="ghost"
+                                  onClick={() => setResetting({ device: d, userId: g.userId, name: g.name })}
+                                >
+                                  Reset PIN
+                                </Button>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </td>
+                    <td className={`${td} whitespace-nowrap text-right`}>
+                      {d.status !== 'REVOKED' && canEdit && (
+                        <>
+                          <Button size="xs" variant="ghost" onClick={() => setEditing(d)}>
+                            Edit
+                          </Button>{' '}
+                        </>
+                      )}
+                      {d.status !== 'REVOKED' && canEdit && (
+                        <Button
+                          size="xs"
+                          variant="glass"
+                          loading={busy === d.id}
+                          onClick={() => void newCode(d)}
+                        >
+                          {d.status === 'ACTIVE' ? 'Re-pair' : 'Pairing code'}
+                        </Button>
+                      )}{' '}
+                      {d.status !== 'REVOKED' && canDelete && (
+                        <Button size="xs" variant="danger-soft" onClick={() => setRevoking(d)}>
+                          Revoke
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+          </LoadState>
+        )}
       </Section>
       <Section title="Guards">
         {guards.loading ? (
@@ -317,6 +345,10 @@ export function DevicesTab({
       {adding && (
         <AddDeviceDialog
           onClose={() => setAdding(false)}
+          onNoDevicesInPlan={() => {
+            setAdding(false);
+            setRefusedByPlan(true);
+          }}
           onCreated={(name, c) => {
             setAdding(false);
             setCode({ name, code: c });

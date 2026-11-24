@@ -73,6 +73,7 @@ function AddShiftsDialog({
     end: '20:00',
     days: [],
   });
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
   const set = (p: Partial<BulkForm>) => setF(prev => ({ ...prev, ...p }));
   return (
@@ -83,8 +84,11 @@ function AddShiftsDialog({
       onClose={onClose}
       onDone={onDone}
       onSubmit={async () => {
-        if (!f.guardUserId) return { error: 'Choose a guard.' };
-        if (f.days.length === 0) return { error: 'Tick at least one day.' };
+        const e: Record<string, string> = {};
+        if (!f.guardUserId) e.guardUserId = 'Choose a guard.';
+        if (f.days.length === 0) e.days = 'Tick at least one day.';
+        setErrors(e);
+        if (Object.keys(e).length) return { error: 'Check the highlighted fields.' };
         try {
           await securityService.createShifts(bulkShifts(f));
           return { message: f.days.length === 1 ? 'Shift added' : `${f.days.length} shifts added` };
@@ -97,6 +101,7 @@ function AddShiftsDialog({
         label="Guard"
         value={f.guardUserId}
         onChange={e => set({ guardUserId: e.target.value })}
+        error={errors.guardUserId}
         options={[
           { value: '', label: 'Choose a guard' },
           ...guards.map(g => ({ value: String(g.userId), label: g.name })),
@@ -113,7 +118,7 @@ function AddShiftsDialog({
           hint="Earlier than the start: ends next day."
         />
       </div>
-      <fieldset>
+      <fieldset aria-describedby={errors.days ? 'add-shifts-days-error' : undefined}>
         <legend className="mb-1.5 text-[13px] font-semibold">Days</legend>
         <div className="flex flex-wrap gap-3">
           {days.map((d, i) => (
@@ -125,6 +130,11 @@ function AddShiftsDialog({
             />
           ))}
         </div>
+        {errors.days && (
+          <p id="add-shifts-days-error" role="alert" className="mt-1 text-[13px] font-semibold text-bad">
+            {errors.days}
+          </p>
+        )}
       </fieldset>
     </FormDialog>
   );

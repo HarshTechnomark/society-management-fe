@@ -1,7 +1,16 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { cardRaw, deviceRaw, incidentRaw, keyRaw, roundRaw, shiftRaw, sosRaw } from '@/test/gateFixtures';
+import {
+  GATE_FEATURES,
+  cardRaw,
+  deviceRaw,
+  incidentRaw,
+  keyRaw,
+  roundRaw,
+  shiftRaw,
+  sosRaw,
+} from '@/test/gateFixtures';
 import { err, mockApi, navigationMock, ok, resetAll, search } from '@/test/helpers';
 import { signInAs } from '@/test/residentsHelpers';
 import { ToastProvider } from '@/components/ui/Toast';
@@ -52,7 +61,7 @@ const base = {
 
 describe('Security page tabs', () => {
   it('shows only the tabs the keys allow and opens ?tab=sos', async () => {
-    signInAs(INC);
+    signInAs(INC, GATE_FEATURES);
     search.current = new URLSearchParams('tab=sos');
     mockApi({ ...base, 'GET /security/sos': ok([]) });
     wrap();
@@ -69,7 +78,7 @@ describe('Security page tabs', () => {
 
 describe('Guards and devices', () => {
   it('lists devices with the online dot and enrolled guards', async () => {
-    signInAs(GUARDS);
+    signInAs(GUARDS, GATE_FEATURES);
     mockApi({ ...base, 'GET /security/guard-devices': ok([deviceRaw()]) });
     wrap();
     expect(await screen.findByText('Gate 2 tablet')).toBeInTheDocument();
@@ -77,7 +86,7 @@ describe('Guards and devices', () => {
     expect(screen.getAllByText('Pradeep Singh').length).toBeGreaterThan(0);
   });
   it('adds a device and shows the pairing code with a countdown', async () => {
-    signInAs(GUARDS);
+    signInAs(GUARDS, GATE_FEATURES);
     const api = mockApi({
       ...base,
       'GET /security/guard-devices': ok([]),
@@ -104,7 +113,7 @@ describe('Guards and devices', () => {
     });
   });
   it('shows a plain message when the device limit is reached', async () => {
-    signInAs(GUARDS);
+    signInAs(GUARDS, GATE_FEATURES);
     mockApi({
       ...base,
       'GET /security/guard-devices': ok([]),
@@ -118,7 +127,7 @@ describe('Guards and devices', () => {
     expect(await within(dialog).findByText(/allows no more guard devices/)).toBeInTheDocument();
   });
   it('revokes a device with a reason and the version', async () => {
-    signInAs(GUARDS);
+    signInAs(GUARDS, GATE_FEATURES);
     const api = mockApi({
       ...base,
       'GET /security/guard-devices': ok([deviceRaw()]),
@@ -140,7 +149,7 @@ describe('Guards and devices', () => {
 
 describe('Roster and patrol', () => {
   it('puts shifts on the week grid under their gate', async () => {
-    signInAs(GUARDS);
+    signInAs(GUARDS, GATE_FEATURES);
     const now = new Date().toISOString();
     mockApi({
       ...base,
@@ -161,7 +170,7 @@ describe('Roster and patrol', () => {
     expect(within(table).getByText('On duty')).toBeInTheDocument();
   });
   it('shows the upgrade card when patrol is not in the plan, and rounds with compliance otherwise', async () => {
-    signInAs(GUARDS);
+    signInAs(GUARDS, GATE_FEATURES);
     mockApi({
       ...base,
       'GET /security/guard-devices': ok([]),
@@ -183,7 +192,7 @@ describe('Roster and patrol', () => {
 
 describe('Incidents and SOS', () => {
   it('lists incidents and closes one with a note', async () => {
-    signInAs(INC);
+    signInAs(INC, GATE_FEATURES);
     const api = mockApi({
       ...base,
       'GET /security/incidents': ok([incidentRaw()]),
@@ -209,7 +218,7 @@ describe('Incidents and SOS', () => {
     );
   });
   it('acknowledges an open SOS and shows emergency profiles in the drawer', async () => {
-    signInAs(INC);
+    signInAs(INC, GATE_FEATURES);
     search.current = new URLSearchParams('tab=sos');
     const api = mockApi({
       ...base,
@@ -236,7 +245,7 @@ describe('Incidents and SOS', () => {
     expect(screen.getByRole('link', { name: /Arvind Rao/ })).toHaveAttribute('href', 'tel:9822012345');
   });
   it('resolves an SOS as a false alarm with a note', async () => {
-    signInAs(INC);
+    signInAs(INC, GATE_FEATURES);
     search.current = new URLSearchParams('tab=sos');
     const api = mockApi({
       ...base,
@@ -261,7 +270,7 @@ describe('Incidents and SOS', () => {
 
 describe('Access cards and keys', () => {
   it('lists cards and blocks one', async () => {
-    signInAs(CARDS);
+    signInAs(CARDS, GATE_FEATURES);
     const api = mockApi({
       ...base,
       'GET /security/access-cards': ok([cardRaw()]),
@@ -281,7 +290,7 @@ describe('Access cards and keys', () => {
     );
   });
   it('shows keys out with an overdue chip and returns one', async () => {
-    signInAs(CARDS);
+    signInAs(CARDS, GATE_FEATURES);
     const api = mockApi({
       ...base,
       'GET /security/access-cards': ok([]),

@@ -54,16 +54,30 @@ export function useGuards(enabled = true): { guards: GuardPerson[]; loading: boo
   return { guards: load.data ?? [], loading: load.loading, error: load.error };
 }
 
-/** Holders of `security.incidents.edit` can be incident assignees; the server checks (ASSIGNEE_NOT_ELIGIBLE). */
+const INCIDENT_HANDLER = 'security.incidents.edit';
+
+/**
+ * Incident assignees (spec 8.9, BR ASSIGNEE_NOT_ELIGIBLE): active members whose role holds `security.incidents.edit`.
+ * `GET /members` has no permission filter, so the roles in use are read (`GET /roles`, then `GET /roles/:id` for the
+ * keys) and the members are kept by role. Per-member grants are not visible here; the server still checks.
+ */
+async function incidentHandlers(): Promise<GuardPerson[]> {
+  const [roles, members] = await Promise.all([
+    accessControlService.roles(),
+    accessControlService.members({ status: 'ACTIVE', sortBy: 'name', limit: 100 }),
+  ]);
+  const inUse = roles.data.filter(r => r.memberCount > 0);
+  const withKeys = await Promise.all(
+    inUse.map(r => (r.permissionKeys ? Promise.resolve(r) : accessControlService.role(r.id))),
+  );
+  const eligible = new Set(withKeys.filter(r => r.permissionKeys?.includes(INCIDENT_HANDLER)).map(r => r.id));
+  return members.data.filter(m => eligible.has(m.role.id)).map(m => ({ userId: m.userId, name: m.name }));
+}
+
 export function useAssignees(enabled: boolean): GuardPerson[] {
   const load = useLoad(
     () =>
-      enabled
-        ? accessControlService
-            .members({ status: 'ACTIVE', sortBy: 'name', limit: 100 })
-            .then(r => r.data.map(m => ({ userId: m.userId, name: m.name })))
-            .catch(() => [] as GuardPerson[])
-        : Promise.resolve([] as GuardPerson[]),
+      enabled ? incidentHandlers().catch(() => [] as GuardPerson[]) : Promise.resolve([] as GuardPerson[]),
     `assignees-${enabled}`,
   );
   return load.data ?? [];

@@ -1,7 +1,15 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { blacklistRaw, deliveryRaw, entryRaw, list, passRaw, summaryRaw } from '@/test/gateFixtures';
+import {
+  GATE_FEATURES,
+  blacklistRaw,
+  deliveryRaw,
+  entryRaw,
+  list,
+  passRaw,
+  summaryRaw,
+} from '@/test/gateFixtures';
 import { err, mockApi, navigationMock, ok, resetAll } from '@/test/helpers';
 import { signInAs } from '@/test/residentsHelpers';
 import { ToastProvider } from '@/components/ui/Toast';
@@ -89,7 +97,7 @@ describe('Visitors and gate page', () => {
   });
 
   it('marks an inside visitor exited with a reason and the version', async () => {
-    signInAs(ALL);
+    signInAs(ALL, GATE_FEATURES);
     const api = mockApi({
       'GET /visitors/summary': ok(summaryRaw()),
       'GET /visitors/entries': ok([entryRaw()]),
@@ -132,7 +140,7 @@ describe('Visitors and gate page', () => {
   });
 
   it('exports the CSV with the log filters', async () => {
-    signInAs(ALL);
+    signInAs(ALL, GATE_FEATURES);
     const createUrl = vi.fn(() => 'blob:x');
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: createUrl, revokeObjectURL: vi.fn() }));
     const api = mockApi({
@@ -173,7 +181,7 @@ describe('Visitors and gate page', () => {
 
 describe('tabs', () => {
   it('lists passes and cancels one', async () => {
-    signInAs(ALL);
+    signInAs(ALL, GATE_FEATURES);
     const api = mockApi({
       'GET /visitors/summary': ok(summaryRaw()),
       'GET /visitors/entries': ok([]),
@@ -189,12 +197,42 @@ describe('tabs', () => {
     expect(screen.getAllByText('0 of 1')).toHaveLength(2);
     await userEvent.click(screen.getAllByRole('button', { name: 'Cancel' })[0]);
     const dialog = await screen.findByRole('dialog');
+    const reason = within(dialog).getByLabelText('Reason (optional)');
+    expect(reason).not.toBeRequired();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel pass' }));
     await waitFor(() => expect(api.last('POST', '/visitors/passes/77/cancel')?.body).toEqual({ version: 1 }));
   });
 
+  it('hides Export CSV on a plan without the visitor log (Starter)', async () => {
+    signInAs(ALL, []);
+    mockApi({
+      'GET /visitors/summary': ok(summaryRaw()),
+      'GET /visitors/entries': err(402, 'FEATURE_NOT_IN_PLAN'),
+    });
+    wrap(<VisitorsScreen />);
+    expect(await screen.findByText('4 inside now')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Export CSV' })).not.toBeInTheDocument();
+  });
+
+  it('does not send a blacklist edit that changes nothing', async () => {
+    signInAs(ALL, GATE_FEATURES);
+    const api = mockApi({
+      'GET /visitors/summary': ok(summaryRaw()),
+      'GET /visitors/entries': ok([]),
+      'GET /visitors/blacklist': ok([blacklistRaw()]),
+      'PATCH /visitors/blacklist/5': ok(blacklistRaw()),
+    });
+    wrap(<VisitorsScreen />);
+    await userEvent.click(screen.getByRole('tab', { name: 'Blacklist' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByText('Nothing changed.')).toBeInTheDocument();
+    expect(api.last('PATCH', '/visitors/blacklist/5')).toBeUndefined();
+  });
+
   it('marks a parcel returned', async () => {
-    signInAs(ALL);
+    signInAs(ALL, GATE_FEATURES);
     const api = mockApi({
       'GET /visitors/summary': ok(summaryRaw()),
       'GET /visitors/entries': ok([]),
@@ -217,7 +255,7 @@ describe('tabs', () => {
   });
 
   it('adds a blacklist entry with the mobile and blocks a name-only block', async () => {
-    signInAs(ALL);
+    signInAs(ALL, GATE_FEATURES);
     const api = mockApi({
       'GET /visitors/summary': ok(summaryRaw()),
       'GET /visitors/entries': ok([]),
@@ -505,7 +543,7 @@ describe('spec 11.1 details', () => {
   });
 
   it('downloads the CSV with the segment filter and no paging', async () => {
-    signInAs(ALL);
+    signInAs(ALL, GATE_FEATURES);
     const createUrl = vi.fn(() => 'blob:x');
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: createUrl, revokeObjectURL: vi.fn() }));
     mockApi({ 'GET /visitors/summary': ok(summaryRaw()), 'GET /visitors/entries': ok([]) });
@@ -548,7 +586,7 @@ describe('spec 11.1 details', () => {
   });
 
   it('edits and removes a blacklist entry with the version', async () => {
-    signInAs(ALL);
+    signInAs(ALL, GATE_FEATURES);
     const api = mockApi({
       'GET /visitors/summary': ok(summaryRaw()),
       'GET /visitors/entries': ok([]),

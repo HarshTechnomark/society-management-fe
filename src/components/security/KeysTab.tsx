@@ -42,7 +42,8 @@ export function keyBody(f: KeyForm, now = Date.now()): { body?: KeyInput; errors
   const mobile = normaliseMobile(f.issuedToMobile);
   if (f.keyLabel.trim().length < 2 || f.keyLabel.trim().length > 60)
     e.keyLabel = 'Key name: 2 to 60 characters.';
-  if (!/^[A-Z0-9-]{1,20}$/.test(tag)) e.keyTag = 'Tag: up to 20 letters, digits or hyphens.';
+  if (!tag) e.keyTag = 'Enter the tag number.';
+  else if (!/^[A-Z0-9-]{1,20}$/.test(tag)) e.keyTag = 'Tag: up to 20 letters, digits or hyphens.';
   if (f.issuedToName.trim().length < 2) e.issuedToName = 'Enter who takes the key.';
   if ((f.issuedToType === 'VENDOR' || f.issuedToType === 'OTHER') && !/^[6-9]\d{9}$/.test(mobile))
     e.issuedToMobile = 'Enter a 10-digit mobile number.';

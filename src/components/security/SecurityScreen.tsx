@@ -5,6 +5,7 @@ import { Card, Page, PageHead } from '@/components/common/PageHead';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Tabs } from '@/components/residents/common';
 import { PERMISSIONS } from '@/constants/permissions';
+import { useFeature } from '@/hooks/useFeature';
 import { usePermission } from '@/hooks/usePermission';
 import { CardsTab } from './CardsTab';
 import { DevicesTab } from './DevicesTab';
@@ -38,6 +39,11 @@ export function SecurityScreen() {
   const cardsCreate = usePermission(S.accessCards.create);
   const cardsEdit = usePermission(S.accessCards.edit);
   const cardsDelete = usePermission(S.accessCards.delete);
+  // Writes need the feature in the plan (spec 8.6, 8.9, 8.13.3, 8.14); without it the lists show the upgrade card.
+  const shiftsOn = useFeature('visitor.shift_handover_log');
+  const patrolOn = useFeature('visitor.guard_patrolling_with_qr_checkpoints');
+  const incidentsOn = useFeature('visitor.incident_reports');
+  const cardsOn = useFeature('visitor.access_cards_and_key_register');
   const params = useSearchParams();
   const allowed = { guards: guardsView, incidents: incView, cards: cardsView };
   const tabs = ALL.filter(t => allowed[t.area]);
@@ -67,14 +73,22 @@ export function SecurityScreen() {
             {tab === 'guards' && (
               <DevicesTab canCreate={guardsCreate} canEdit={guardsEdit} canDelete={guardsDelete} />
             )}
-            {tab === 'roster' && <RosterTab canCreate={guardsCreate} canEdit={guardsEdit} />}
-            {tab === 'patrol' && <PatrolTab canCreate={guardsCreate} canEdit={guardsEdit} />}
-            {tab === 'incidents' && <IncidentsTab canEdit={incEdit} />}
+            {tab === 'roster' && (
+              <RosterTab canCreate={guardsCreate && shiftsOn} canEdit={guardsEdit && shiftsOn} />
+            )}
+            {tab === 'patrol' && (
+              <PatrolTab canCreate={guardsCreate && patrolOn} canEdit={guardsEdit && patrolOn} />
+            )}
+            {tab === 'incidents' && <IncidentsTab canEdit={incEdit && incidentsOn} />}
             {tab === 'sos' && <SosTab canEdit={incEdit} />}
             {tab === 'cards' && (
-              <CardsTab canCreate={cardsCreate} canEdit={cardsEdit} canDelete={cardsDelete} />
+              <CardsTab
+                canCreate={cardsCreate && cardsOn}
+                canEdit={cardsEdit && cardsOn}
+                canDelete={cardsDelete && cardsOn}
+              />
             )}
-            {tab === 'keys' && <KeysTab canCreate={cardsCreate} canEdit={cardsEdit} />}
+            {tab === 'keys' && <KeysTab canCreate={cardsCreate && cardsOn} canEdit={cardsEdit && cardsOn} />}
           </div>
         </Card>
       )}

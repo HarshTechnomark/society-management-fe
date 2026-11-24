@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
 import { PERMISSIONS } from '@/constants/permissions';
 import { useFeature } from '@/hooks/useFeature';
+import { useReadableFeature } from '@/lib/entitlements';
 import { usePermission } from '@/hooks/usePermission';
 import { todayIST } from '@/lib/indiaDate';
 import { visitorsService } from '@/services/visitors.service';
@@ -124,7 +125,9 @@ export function GuardsCard({
 /** Admin Visitors and gate (spec 11.1). */
 export function VisitorsScreen() {
   const P = PERMISSIONS.security.visitors;
-  const canExport = usePermission(P.export);
+  // The export needs the visitor log in the plan (8.11.2, read mode: a read-only feature still exports).
+  const logInPlan = useReadableFeature('visitor.visitor_types_purpose');
+  const canExport = usePermission(P.export) && logInPlan;
   const canEdit = usePermission(P.edit);
   const patrolOn = useFeature('visitor.guard_patrolling_with_qr_checkpoints');
   const toast = useToast();

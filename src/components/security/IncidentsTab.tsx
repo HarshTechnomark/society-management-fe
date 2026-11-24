@@ -358,6 +358,14 @@ function ManageIncident({ incident, onSaved }: { incident: Incident; onSaved: ()
             onChange={e => setAssignee(e.target.value)}
             options={[
               { value: '', label: 'Nobody' },
+              ...(incident.assignedToUserId && !assignees.some(a => a.userId === incident.assignedToUserId)
+                ? [
+                    {
+                      value: String(incident.assignedToUserId),
+                      label: incident.assignedToName ?? 'Current assignee',
+                    },
+                  ]
+                : []),
               ...assignees.map(a => ({ value: String(a.userId), label: a.name })),
             ]}
           />

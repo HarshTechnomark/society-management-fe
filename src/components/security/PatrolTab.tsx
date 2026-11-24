@@ -573,12 +573,17 @@ function RoundsSection() {
     page,
     limit: 20,
   };
-  const tooLong = Date.parse(to) - Date.parse(from) > 30 * 86400000 || to < from;
+  // Checked here so the API never answers RANGE_TOO_LARGE: from 00:00 to 23:59:59 of `to` must fit in 31 days.
+  const rangeError =
+    !from || !to
+      ? 'Choose both dates.'
+      : to < from
+        ? 'To must be on or after From.'
+        : Date.parse(to) - Date.parse(from) > 30 * 86400000
+          ? 'Choose a range of up to 31 days.'
+          : null;
   const load = useLoad(
-    () =>
-      tooLong
-        ? Promise.reject(new Error('Choose a range of up to 31 days, with From before To.'))
-        : securityService.rounds(query),
+    () => (rangeError ? Promise.reject(new Error(rangeError)) : securityService.rounds(query)),
     JSON.stringify(query),
   );
   return (
@@ -602,55 +607,58 @@ function RoundsSection() {
             setPage(1);
           }}
           hint="Up to 31 days"
+          error={rangeError}
         />
       </div>
-      <LoadState
-        load={load}
-        feature="Guard patrolling"
-        isEmpty={d => d.items.length === 0}
-        empty={{ title: 'No rounds in these days' }}
-      >
-        {data => (
-          <>
-            <p className="mb-2 text-[14px]" data-testid="compliance">
-              Compliance {data.compliance.scanPct == null ? '-' : `${data.compliance.scanPct}%`} ·{' '}
-              {data.compliance.completed} completed · {data.compliance.partial} partial ·{' '}
-              {data.compliance.missed} missed
-            </p>
-            <Table caption="Patrol rounds" head={['Round', 'Starts', 'Checkpoints', 'Status']}>
-              {data.items.map(r => (
-                <tr
-                  key={r.id}
-                  className={`${tr} cursor-pointer hover:bg-white/40`}
-                  onClick={() => setOpen(r)}
-                >
-                  <td className={td}>
-                    <button
-                      type="button"
-                      className="text-left font-semibold underline-offset-2 hover:underline"
-                      onClick={e => {
-                        e.stopPropagation();
-                        setOpen(r);
-                      }}
-                    >
-                      {r.planName}
-                    </button>
-                  </td>
-                  <td className={td}>{shortDateTime(r.scheduledStart)}</td>
-                  <td className={td}>
-                    {r.validScanCount} of {r.expectedCount} (
-                    {r.expectedCount ? Math.round((100 * r.validScanCount) / r.expectedCount) : 0}%)
-                  </td>
-                  <td className={td}>
-                    <Chip tone={ROUND_TONE[r.status]}>{ROUND_LABEL[r.status]}</Chip>
-                  </td>
-                </tr>
-              ))}
-            </Table>
-            <Pager page={page} totalPages={data.totalPages} onPage={setPage} label="Pages of rounds" />
-          </>
-        )}
-      </LoadState>
+      {!rangeError && (
+        <LoadState
+          load={load}
+          feature="Guard patrolling"
+          isEmpty={d => d.items.length === 0}
+          empty={{ title: 'No rounds in these days' }}
+        >
+          {data => (
+            <>
+              <p className="mb-2 text-[14px]" data-testid="compliance">
+                Compliance {data.compliance.scanPct == null ? '-' : `${data.compliance.scanPct}%`} ·{' '}
+                {data.compliance.completed} completed · {data.compliance.partial} partial ·{' '}
+                {data.compliance.missed} missed
+              </p>
+              <Table caption="Patrol rounds" head={['Round', 'Starts', 'Checkpoints', 'Status']}>
+                {data.items.map(r => (
+                  <tr
+                    key={r.id}
+                    className={`${tr} cursor-pointer hover:bg-white/40`}
+                    onClick={() => setOpen(r)}
+                  >
+                    <td className={td}>
+                      <button
+                        type="button"
+                        className="text-left font-semibold underline-offset-2 hover:underline"
+                        onClick={e => {
+                          e.stopPropagation();
+                          setOpen(r);
+                        }}
+                      >
+                        {r.planName}
+                      </button>
+                    </td>
+                    <td className={td}>{shortDateTime(r.scheduledStart)}</td>
+                    <td className={td}>
+                      {r.validScanCount} of {r.expectedCount} (
+                      {r.expectedCount ? Math.round((100 * r.validScanCount) / r.expectedCount) : 0}%)
+                    </td>
+                    <td className={td}>
+                      <Chip tone={ROUND_TONE[r.status]}>{ROUND_LABEL[r.status]}</Chip>
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+              <Pager page={page} totalPages={data.totalPages} onPage={setPage} label="Pages of rounds" />
+            </>
+          )}
+        </LoadState>
+      )}
       {open && <RoundDrawer id={open.id} onClose={() => setOpen(null)} />}
     </Section>
   );
