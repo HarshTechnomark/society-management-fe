@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/Input';
 import { useToast } from '@/components/ui/Toast';
 import { visitorsService } from '@/services/visitors.service';
 import type { EntryListQuery, Paged, VisitorEntry } from '@/types/visitors';
-import { LoadState, Pager, Table, td, tr, usePolled } from './common';
+import { LoadState, Pager, Table, cardTd as td, cardTr as tr, usePolled } from './common';
 import { EntryDrawer } from './EntryDrawer';
 import { ENTRY_LABEL, ENTRY_TONE, gateError, timeText } from './format';
 
@@ -110,7 +110,7 @@ export function LogTab({
       >
         {data => (
           <>
-            <Table caption="Visitor log" head={['Visitor', 'To flat', 'Gate', 'In', 'Out', '']}>
+            <Table cards caption="Visitor log" head={['Visitor', 'To flat', 'Gate', 'In', 'Out', '']}>
               {data.items.map(e => (
                 <tr
                   key={e.id}
@@ -118,7 +118,7 @@ export function LogTab({
                   onClick={() => setOpenId(e.id)}
                   aria-label={`Open visit of ${e.visitor.name}`}
                 >
-                  <td className={td}>
+                  <td data-label="Visitor" className={td}>
                     <span className="block font-semibold">
                       {e.visitor.name}
                       {e.watchlist && (
@@ -131,7 +131,7 @@ export function LogTab({
                       {[e.purpose, e.approvedVia].filter(Boolean).join(' · ') || '-'}
                     </span>
                   </td>
-                  <td className={td}>
+                  <td data-label="To flat" className={td}>
                     {e.destination === 'SOCIETY_OFFICE' ? (
                       'Society office'
                     ) : e.unitLabel ? (
@@ -142,9 +142,13 @@ export function LogTab({
                       '-'
                     )}
                   </td>
-                  <td className={td}>{e.entryGate?.name ?? '-'}</td>
-                  <td className={td}>{timeText(e.checkedInAt)}</td>
-                  <td className={td}>
+                  <td data-label="Gate" className={td}>
+                    {e.entryGate?.name ?? '-'}
+                  </td>
+                  <td data-label="In" className={td}>
+                    {timeText(e.checkedInAt)}
+                  </td>
+                  <td data-label="Out" className={td}>
                     {e.status === 'INSIDE' ? (
                       <Chip tone="ok">Inside</Chip>
                     ) : e.checkedOutAt ? (
@@ -153,7 +157,7 @@ export function LogTab({
                       <Chip tone={ENTRY_TONE[e.status]}>{ENTRY_LABEL[e.status]}</Chip>
                     )}
                   </td>
-                  <td className={`${td} text-right`}>
+                  <td data-label="" className={`${td} text-right`}>
                     {canEdit && e.status === 'INSIDE' && (
                       <Button
                         size="xs"

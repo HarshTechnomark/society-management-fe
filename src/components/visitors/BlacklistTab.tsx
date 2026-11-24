@@ -10,7 +10,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useLoad } from '@/hooks/useLoad';
 import { visitorsService } from '@/services/visitors.service';
 import type { BlacklistAction, BlacklistEntry, BlacklistInput } from '@/types/visitors';
-import { LoadState, Pager, Table, td, tr } from './common';
+import { LoadState, Pager, Table, cardTd as td, cardTr as tr } from './common';
 import {
   fieldErrorsOf,
   gateError,
@@ -209,23 +209,36 @@ export function BlacklistTab({ canEdit }: { canEdit: boolean }) {
         {data => (
           <>
             <Table
+              cards
               caption="Blacklist"
               head={['Name', 'Mobile', 'Vehicle', 'Action', 'Reason', 'Expires', 'Hits', '']}
             >
               {data.items.map(b => (
                 <tr key={b.id} className={tr}>
-                  <td className={`${td} font-semibold`}>{b.personName ?? '-'}</td>
-                  <td className={td}>{b.mobileLast4 ? last4(b.mobileLast4) : '-'}</td>
-                  <td className={td}>{b.vehicleNumber ?? '-'}</td>
-                  <td className={td}>
+                  <td data-label="Name" className={`${td} font-semibold`}>
+                    {b.personName ?? '-'}
+                  </td>
+                  <td data-label="Mobile" className={td}>
+                    {b.mobileLast4 ? last4(b.mobileLast4) : '-'}
+                  </td>
+                  <td data-label="Vehicle" className={td}>
+                    {b.vehicleNumber ?? '-'}
+                  </td>
+                  <td data-label="Action" className={td}>
                     <Chip tone={b.action === 'BLOCK' ? 'bad' : 'warn'}>
                       {b.action === 'BLOCK' ? 'Block' : 'Watch'}
                     </Chip>
                   </td>
-                  <td className={`${td} text-[13px]`}>{b.reason}</td>
-                  <td className={td}>{b.expiresAt ? shortDateTime(b.expiresAt) : 'Never'}</td>
-                  <td className={td}>{b.hitCount}</td>
-                  <td className={`${td} whitespace-nowrap text-right`}>
+                  <td data-label="Reason" className={`${td} text-[13px]`}>
+                    {b.reason}
+                  </td>
+                  <td data-label="Expires" className={td}>
+                    {b.expiresAt ? shortDateTime(b.expiresAt) : 'Never'}
+                  </td>
+                  <td data-label="Hits" className={td}>
+                    {b.hitCount}
+                  </td>
+                  <td data-label="" className={`${td} whitespace-nowrap text-right`}>
                     {canEdit && b.status === 'ACTIVE' && (
                       <>
                         <Button size="xs" variant="glass" onClick={() => setEditing(b)}>

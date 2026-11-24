@@ -9,7 +9,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useLoad } from '@/hooks/useLoad';
 import { visitorsService } from '@/services/visitors.service';
 import type { PassStatus, VisitorPass } from '@/types/visitors';
-import { LoadState, Pager, Table, td, tr } from './common';
+import { LoadState, Pager, Table, cardTd as td, cardTr as tr } from './common';
 import { PASS_LABEL, PASS_TONE, TYPE_LABEL, WEEKDAY_LABEL, gateError, shortDateTime } from './format';
 import { NewPassModal } from './NewPassModal';
 
@@ -74,27 +74,34 @@ export function PassesTab({ canEdit }: { canEdit: boolean }) {
         {data => (
           <>
             <Table
+              cards
               caption="Visitor passes"
               head={['Visitor', 'Flat', 'Type', 'Window', 'Uses', 'Status', '']}
             >
               {data.items.map(p => (
                 <tr key={p.id} className={tr}>
-                  <td className={td}>
+                  <td data-label="Visitor" className={td}>
                     <span className="block font-semibold">{p.visitorName}</span>
                     <span className="block text-[12.5px] text-muted">
                       {[TYPE_LABEL[p.visitorType], p.purpose].filter(Boolean).join(' · ')}
                     </span>
                   </td>
-                  <td className={td}>{p.hostType === 'SOCIETY' ? 'Society event' : (p.unitLabel ?? '-')}</td>
-                  <td className={td}>{p.passType === 'ONE_TIME' ? 'One time' : 'Recurring'}</td>
-                  <td className={`${td} text-[13px]`}>{passWindow(p)}</td>
-                  <td className={td}>
+                  <td data-label="Flat" className={td}>
+                    {p.hostType === 'SOCIETY' ? 'Society event' : (p.unitLabel ?? '-')}
+                  </td>
+                  <td data-label="Type" className={td}>
+                    {p.passType === 'ONE_TIME' ? 'One time' : 'Recurring'}
+                  </td>
+                  <td data-label="Window" className={`${td} text-[13px]`}>
+                    {passWindow(p)}
+                  </td>
+                  <td data-label="Uses" className={td}>
                     {p.maxEntries != null ? `${p.entriesUsed} of ${p.maxEntries}` : p.entriesUsed}
                   </td>
-                  <td className={td}>
+                  <td data-label="Status" className={td}>
                     <Chip tone={PASS_TONE[p.status]}>{PASS_LABEL[p.status]}</Chip>
                   </td>
-                  <td className={`${td} text-right`}>
+                  <td data-label="" className={`${td} text-right`}>
                     {canEdit && p.status === 'ACTIVE' && (
                       <Button size="xs" variant="danger-soft" onClick={() => setCancelling(p)}>
                         Cancel

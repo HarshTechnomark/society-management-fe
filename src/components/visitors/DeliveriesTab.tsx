@@ -9,7 +9,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useLoad } from '@/hooks/useLoad';
 import { visitorsService } from '@/services/visitors.service';
 import type { Delivery, DeliveryStatus } from '@/types/visitors';
-import { LoadState, Pager, Table, td, tr } from './common';
+import { LoadState, Pager, Table, cardTd as td, cardTr as tr } from './common';
 import { DELIVERY_LABEL, DELIVERY_TONE, gateError, hoursText, shortDateTime } from './format';
 
 type StatusKey = DeliveryStatus | 'ALL';
@@ -63,13 +63,16 @@ export function DeliveriesTab({ canEdit }: { canEdit: boolean }) {
         {data => (
           <>
             <Table
+              cards
               caption="Parcel register"
               head={['Flat', 'Courier', 'Received', 'Age', 'Shelf', 'Status', '']}
             >
               {data.items.map(d => (
                 <tr key={d.id} className={tr}>
-                  <td className={`${td} font-semibold`}>{d.unitLabel}</td>
-                  <td className={td}>
+                  <td data-label="Flat" className={`${td} font-semibold`}>
+                    {d.unitLabel}
+                  </td>
+                  <td data-label="Courier" className={td}>
                     {d.courierName}
                     <span className="block text-[12.5px] text-muted">
                       {[
@@ -81,8 +84,10 @@ export function DeliveriesTab({ canEdit }: { canEdit: boolean }) {
                         .join(' · ')}
                     </span>
                   </td>
-                  <td className={td}>{shortDateTime(d.receivedAt)}</td>
-                  <td className={td}>
+                  <td data-label="Received" className={td}>
+                    {shortDateTime(d.receivedAt)}
+                  </td>
+                  <td data-label="Age" className={td}>
                     {d.status === 'AT_GATE' ? (
                       <span className={d.ageHours >= 168 ? 'font-semibold text-bad' : ''}>
                         {hoursText(d.ageHours)}
@@ -91,11 +96,13 @@ export function DeliveriesTab({ canEdit }: { canEdit: boolean }) {
                       '-'
                     )}
                   </td>
-                  <td className={td}>{d.shelfLabel ?? '-'}</td>
-                  <td className={td}>
+                  <td data-label="Shelf" className={td}>
+                    {d.shelfLabel ?? '-'}
+                  </td>
+                  <td data-label="Status" className={td}>
                     <Chip tone={DELIVERY_TONE[d.status]}>{DELIVERY_LABEL[d.status]}</Chip>
                   </td>
-                  <td className={`${td} text-right`}>
+                  <td data-label="" className={`${td} text-right`}>
                     {canEdit && d.status === 'AT_GATE' && (
                       <Button size="xs" variant="glass" onClick={() => setReturning(d)}>
                         Mark returned

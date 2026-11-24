@@ -8,7 +8,9 @@ import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { Drawer } from '@/components/ui/Drawer';
 import { useToast } from '@/components/ui/Toast';
+import { PERMISSIONS } from '@/constants/permissions';
 import { useLoad } from '@/hooks/useLoad';
+import { usePermission } from '@/hooks/usePermission';
 import { visitorsService } from '@/services/visitors.service';
 import { ENTRY_LABEL, ENTRY_TONE, TYPE_LABEL, gateError, plainError, shortDateTime } from './format';
 
@@ -37,6 +39,9 @@ export function EntryDrawer({
     return { entry, photo };
   }, id);
   const [exiting, setExiting] = useState(false);
+  /** Masked by default; the full number only for `residents.contacts.view` (spec 11.1, module 09 rules). */
+  const canReveal = usePermission(PERMISSIONS.residents.contacts.view);
+  const [revealed, setRevealed] = useState(false);
   const toast = useToast();
   const e = load.data?.entry;
   return (
@@ -77,7 +82,14 @@ export function EntryDrawer({
           )}
           <Section title="Visit">
             <dl>
-              <KV label="Mobile">{e.visitor.mobile ?? e.visitor.mobileMasked ?? '-'}</KV>
+              <KV label="Mobile">
+                {revealed && e.visitor.mobile ? e.visitor.mobile : (e.visitor.mobileMasked ?? '-')}
+                {canReveal && e.visitor.mobile && !revealed && (
+                  <Button size="xs" variant="glass" className="ml-2" onClick={() => setRevealed(true)}>
+                    Show number
+                  </Button>
+                )}
+              </KV>
               <KV label="To">
                 {e.destination === 'SOCIETY_OFFICE' ? 'Society office' : (e.unitLabel ?? '-')}
               </KV>

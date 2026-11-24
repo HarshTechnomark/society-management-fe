@@ -5,6 +5,7 @@ import { buttonClasses } from '@/components/ui/Button';
 import { PERMISSIONS } from '@/constants/permissions';
 import { useLoad } from '@/hooks/useLoad';
 import { usePermission } from '@/hooks/usePermission';
+import { ApiError } from '@/lib/apiClient';
 import { plural } from '@/lib/plural';
 import { visitorsService } from '@/services/visitors.service';
 import type { VisitorSummary } from '@/types/visitors';
@@ -23,8 +24,9 @@ export function GateCard() {
     if (!can || hidden) return null;
     try {
       return await visitorsService.summary({ background: true });
-    } catch {
-      hidden = true;
+    } catch (e) {
+      // Plan, permission or route missing: stop asking. Other failures just hide the card this time.
+      if (e instanceof ApiError && [402, 403, 404].includes(e.status)) hidden = true;
       return null;
     }
   }, String(can));

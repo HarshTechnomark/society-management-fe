@@ -15,7 +15,7 @@ import type { VisitorSummary } from '@/types/visitors';
 import { BlacklistTab } from './BlacklistTab';
 import { Kpi, usePolled } from './common';
 import { DeliveriesTab } from './DeliveriesTab';
-import { age, gateError, isPlanError } from './format';
+import { age, gateError, isPlanError, timeText } from './format';
 import { LogTab, initialLogFilters, logQuery, type LogFilters } from './LogTab';
 import { PassesTab } from './PassesTab';
 
@@ -56,13 +56,24 @@ export function PatrolMeter({ pct, label }: { pct: number; label: string }) {
 }
 
 /** Side card "Guards on duty" with the SOS line below (spec 11.1). */
-export function GuardsCard({ summary, failed }: { summary: VisitorSummary | null; failed?: boolean }) {
+export function GuardsCard({
+  summary,
+  failed,
+  planLocked,
+}: {
+  summary: VisitorSummary | null;
+  failed?: boolean;
+  /** The plan lacks the gate dashboard (402 on 8.11.4). */
+  planLocked?: boolean;
+}) {
   const guards = summary?.guardsOnDuty ?? [];
   const sos = summary?.openSos ?? [];
   return (
     <Card title="Guards on duty">
-      {failed ? (
-        <p className="text-[14px] text-muted">Not available.</p>
+      {planLocked ? (
+        <p className="text-[14px] text-muted">The gate dashboard is not part of your current plan.</p>
+      ) : failed ? (
+        <p className="text-[14px] text-muted">Guards on duty could not be loaded.</p>
       ) : !summary ? (
         <div className="skeleton h-24 w-full" aria-busy="true" aria-label="Loading" />
       ) : guards.length === 0 ? (
@@ -84,7 +95,7 @@ export function GuardsCard({ summary, failed }: { summary: VisitorSummary | null
               <span className="min-w-0 flex-1 text-[14px]">
                 <span className="block font-semibold">{g.name}</span>
                 <span className="block text-[12.5px] text-muted">
-                  {[g.gate, g.since ? `since ${age(g.since)}` : null].filter(Boolean).join(' · ')}
+                  {[g.gate, g.since ? `since ${timeText(g.since)}` : null].filter(Boolean).join(' · ')}
                 </span>
                 {g.patrolPct != null && <PatrolMeter pct={g.patrolPct} label={`Patrol of ${g.name}`} />}
               </span>
@@ -164,8 +175,20 @@ export function VisitorsScreen() {
           </>
         }
       />
+      {!summary && summaryLoad.loading && (
+        <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4" aria-busy="true" aria-label="Loading">
+          {[0, 1, 2, 3].map(i => (
+            <div key={i} className="skeleton h-[74px] w-full" data-testid="kpi-skeleton" />
+          ))}
+        </div>
+      )}
       {summary && (
-        <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Today at the gate">
+        <div
+          className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4"
+          role="group"
+          aria-label="Today at the gate"
+          data-testid="gate-kpis"
+        >
           <Kpi label="Inside now" value={summary.insideNow} />
           <Kpi label="Entries today" value={summary.entriesToday} />
           <Kpi label="Deliveries" value={summary.deliveriesToday} />
@@ -199,7 +222,11 @@ export function VisitorsScreen() {
           </div>
         </Card>
         <div>
-          <GuardsCard summary={summary} failed={summaryLoad.error != null} />
+          <GuardsCard
+            summary={summary}
+            failed={summaryLoad.error != null}
+            planLocked={isPlanError(summaryLoad.error)}
+          />
         </div>
       </div>
     </Page>

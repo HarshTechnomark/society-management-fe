@@ -112,13 +112,29 @@ export function Pager({
   );
 }
 
-/** A table that scrolls sideways on phones; rows become cards below 640 px through `data-label`. */
-export function Table({ caption, head, children }: { caption: string; head: string[]; children: ReactNode }) {
+/**
+ * A table that scrolls sideways on phones. With `cards` (the Visitors tabs, spec 11.1 phone layout) every row becomes a
+ * card below 640 px instead and each cell shows its column name from `data-label`; use `cardTd` and `cardTr` then.
+ */
+export function Table({
+  caption,
+  head,
+  cards,
+  children,
+}: {
+  caption: string;
+  head: string[];
+  cards?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[640px] text-left text-[14px]">
+    <div className={cards ? 'sm:overflow-x-auto' : 'overflow-x-auto'}>
+      <table
+        className={`w-full text-left text-[14px] ${cards ? 'max-sm:block sm:min-w-[640px]' : 'min-w-[640px]'}`}
+        data-layout={cards ? 'cards-on-phone' : undefined}
+      >
         <caption className="sr-only">{caption}</caption>
-        <thead>
+        <thead className={cards ? 'max-sm:sr-only' : undefined}>
           <tr className="border-b border-[var(--line)] text-[12px] uppercase tracking-wide text-muted">
             {head.map((h, i) => (
               <th key={i} scope="col" className="px-2 py-2 font-semibold">
@@ -127,7 +143,7 @@ export function Table({ caption, head, children }: { caption: string; head: stri
             ))}
           </tr>
         </thead>
-        <tbody>{children}</tbody>
+        <tbody className={cards ? 'max-sm:flex max-sm:flex-col max-sm:gap-2' : undefined}>{children}</tbody>
       </table>
     </div>
   );
@@ -135,6 +151,9 @@ export function Table({ caption, head, children }: { caption: string; head: stri
 
 export const td = 'px-2 py-2.5 align-top';
 export const tr = 'border-b border-[var(--line)] last:border-0';
+/** Cell and row of a `cards` table: table cells on wide screens, label and value lines of a card on phones. */
+export const cardTd = `${td} max-sm:flex max-sm:items-start max-sm:justify-between max-sm:gap-3 max-sm:px-0 max-sm:py-1 max-sm:text-right max-sm:before:shrink-0 max-sm:before:text-left max-sm:before:text-[12px] max-sm:before:font-semibold max-sm:before:text-muted max-sm:before:content-[attr(data-label)] max-sm:empty:hidden`;
+export const cardTr = `${tr} max-sm:block max-sm:rounded-2xl max-sm:border-0 max-sm:bg-white/50 max-sm:p-3`;
 
 /** A KPI tile: big number and a label. */
 export function Kpi({

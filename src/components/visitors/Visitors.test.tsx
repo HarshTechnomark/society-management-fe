@@ -12,6 +12,7 @@ import { GateCard, resetGateCardMemory } from './GateCard';
 import { initialLogFilters, logQuery } from './LogTab';
 import { emptyPassForm, passBody, passErrors } from './NewPassModal';
 import { VisitorsScreen } from './VisitorsScreen';
+import { visitorsService } from '@/services/visitors.service';
 
 vi.mock('next/navigation', () => navigationMock());
 beforeEach(() => {
@@ -340,5 +341,216 @@ describe('form rules', () => {
     expect(blacklistErrors(base, false).personName).toBeDefined();
     expect(blacklistErrors({ ...base, vehicleNumber: 'mh 12-ab 1234', action: 'BLOCK' }, false)).toEqual({});
     expect(blacklistBody({ ...base, vehicleNumber: 'mh 12-ab 1234' }).vehicleNumber).toBe('MH12AB1234');
+  });
+});
+
+describe('spec 11.1 details', () => {
+  it('lays out a phone: KPIs 2 by 2, rows as labelled cards, guards card after the list', async () => {
+    signInAs(ALL, PATROL);
+    mockApi({
+      'GET /visitors/summary': ok(summaryRaw()),
+      'GET /visitors/entries': ok([entryRaw()]),
+    });
+    wrap(<VisitorsScreen />);
+    const kpis = await screen.findByTestId('gate-kpis');
+    expect(kpis).toHaveClass('grid-cols-2', 'md:grid-cols-4');
+    expect(within(kpis).getAllByText(/Inside now|Entries today|Deliveries|Patrol compliance/)).toHaveLength(
+      4,
+    );
+    const table = await screen.findByRole('table', { name: 'Visitor log' });
+    expect(table).toHaveClass('max-sm:block');
+    const row = within(table).getByRole('row', { name: 'Open visit of Rahul Mehta' });
+    expect(row).toHaveClass('max-sm:block', 'max-sm:rounded-2xl');
+    const cells = within(row).getAllByRole('cell');
+    expect(cells.map(c => c.getAttribute('data-label'))).toEqual([
+      'Visitor',
+      'To flat',
+      'Gate',
+      'In',
+      'Out',
+      '',
+    ]);
+    expect(cells[0].className).toContain('max-sm:before:content-[attr(data-label)]');
+    const guards = screen.getByRole('list', { name: 'Guards on duty' });
+    expect(table.compareDocumentPosition(guards) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('shows KPI skeletons while the summary loads and the guard shift start time', async () => {
+    signInAs(VIEW);
+    let release: (v: unknown) => void = () => undefined;
+    const pending = new Promise(r => (release = r));
+    mockApi({
+      'GET /visitors/summary': () => ok(summaryRaw()),
+      'GET /visitors/entries': ok([]),
+    });
+    const spy = vi.spyOn(visitorsService, 'summary').mockImplementation(() =>
+      pending.then(() => ({
+        insideNow: 2,
+        entriesToday: 3,
+        deliveriesToday: 1,
+        waitingNow: 0,
+        parcelsAtGate: 0,
+        patrolCompliancePct: null,
+        guardsOnDuty: [
+          {
+            userId: 88,
+            name: 'Pradeep Singh',
+            gate: 'Gate 1',
+            since: '2026-10-30T02:27:41.120Z',
+            patrolPct: null,
+          },
+        ],
+        openSos: [],
+        latestInside: [],
+      })),
+    );
+    wrap(<VisitorsScreen />);
+    expect(await screen.findAllByTestId('kpi-skeleton')).toHaveLength(4);
+    release(null);
+    expect(await screen.findByText('2 inside now')).toBeInTheDocument();
+    expect(screen.queryByTestId('kpi-skeleton')).not.toBeInTheDocument();
+    expect(screen.getByText('Gate 1 · since 7:57 am')).toBeInTheDocument();
+    expect(screen.queryByRole('meter')).not.toBeInTheDocument();
+    spy.mockRestore();
+  });
+
+  it('says the dashboard is not in the plan in the guards card on a 402 summary', async () => {
+    signInAs(VIEW);
+    mockApi({
+      'GET /visitors/summary': err(402, 'FEATURE_NOT_IN_PLAN'),
+      'GET /visitors/entries': ok([]),
+    });
+    wrap(<VisitorsScreen />);
+    expect(
+      await screen.findByText('The gate dashboard is not part of your current plan.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('gate-kpis')).not.toBeInTheDocument();
+    expect(screen.queryByText(/numbers could not be loaded/)).not.toBeInTheDocument();
+  });
+
+  it('reveals the full mobile only with residents.contacts.view', async () => {
+    signInAs([...VIEW, 'residents.contacts.view']);
+    const detail = ok({
+      ...entryRaw({ visitor: { ...entryRaw().visitor, mobile: '9876500678' } }),
+      timeline: [],
+    });
+    mockApi({
+      'GET /visitors/summary': ok(summaryRaw()),
+      'GET /visitors/entries': ok([entryRaw()]),
+      'GET /visitors/entries/9021': detail,
+      'GET /visitors/entries/9021/photo-url': err(404, 'PHOTO_NOT_AVAILABLE'),
+    });
+    wrap(<VisitorsScreen />);
+    await userEvent.click(await screen.findByRole('row', { name: 'Open visit of Rahul Mehta' }));
+    expect(await screen.findByText('98XXXXX678')).toBeInTheDocument();
+    expect(screen.queryByText('9876500678')).not.toBeInTheDocument();
+    expect(screen.getByText('The photo is not available.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Show number' }));
+    expect(screen.getByText('9876500678')).toBeInTheDocument();
+  });
+
+  it('has no reveal button and no Mark exited in the drawer for a viewer', async () => {
+    signInAs(VIEW);
+    mockApi({
+      'GET /visitors/summary': ok(summaryRaw()),
+      'GET /visitors/entries': ok([entryRaw({ hasPhoto: false })]),
+      'GET /visitors/entries/9021': ok({ ...entryRaw({ hasPhoto: false }), timeline: [] }),
+    });
+    wrap(<VisitorsScreen />);
+    await userEvent.click(await screen.findByRole('row', { name: 'Open visit of Rahul Mehta' }));
+    const drawer = await screen.findByRole('dialog');
+    expect(await within(drawer).findByText('98XXXXX678')).toBeInTheDocument();
+    expect(within(drawer).getByText(/No photo/)).toBeInTheDocument();
+    expect(within(drawer).queryByRole('button', { name: 'Show number' })).not.toBeInTheDocument();
+    expect(within(drawer).queryByRole('button', { name: 'Mark exited' })).not.toBeInTheDocument();
+  });
+
+  it('downloads the CSV with the segment filter and no paging', async () => {
+    signInAs(ALL);
+    const createUrl = vi.fn(() => 'blob:x');
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: createUrl, revokeObjectURL: vi.fn() }));
+    mockApi({ 'GET /visitors/summary': ok(summaryRaw()), 'GET /visitors/entries': ok([]) });
+    const spy = vi
+      .spyOn(visitorsService, 'exportCsv')
+      .mockResolvedValue(new Blob(['a,b'], { type: 'text/csv' }));
+    wrap(<VisitorsScreen />);
+    await screen.findByText('No visitors');
+    await userEvent.click(screen.getByRole('button', { name: 'Deliveries' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    await waitFor(() => expect(createUrl).toHaveBeenCalled());
+    expect(spy.mock.calls[0][0]).toMatchObject({
+      visitorType: 'DELIVERY',
+      page: undefined,
+      limit: undefined,
+    });
+    spy.mockRestore();
+  });
+
+  it('shows the upgrade card on the passes, deliveries and blacklist tabs and hides edit buttons for viewers', async () => {
+    signInAs(VIEW);
+    mockApi({
+      'GET /visitors/summary': ok(summaryRaw()),
+      'GET /visitors/entries': ok([]),
+      'GET /visitors/passes': ok([passRaw()]),
+      'GET /visitors/deliveries': err(402, 'FEATURE_NOT_IN_PLAN'),
+      'GET /visitors/blacklist': ok([blacklistRaw()]),
+    });
+    wrap(<VisitorsScreen />);
+    await userEvent.click(screen.getByRole('tab', { name: 'Passes' }));
+    expect(await screen.findByText('0 of 1')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New pass' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Deliveries' }));
+    expect(await screen.findByText(/Parcels at the gate is not available in your plan/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Blacklist' }));
+    expect(await screen.findByText('XXXXXX0021')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument();
+  });
+
+  it('edits and removes a blacklist entry with the version', async () => {
+    signInAs(ALL);
+    const api = mockApi({
+      'GET /visitors/summary': ok(summaryRaw()),
+      'GET /visitors/entries': ok([]),
+      'GET /visitors/blacklist': ok([blacklistRaw()]),
+      'PATCH /visitors/blacklist/5': ok(blacklistRaw({ action: 'WATCH' })),
+      'POST /visitors/blacklist/5/remove': ok(blacklistRaw({ status: 'REMOVED' })),
+    });
+    wrap(<VisitorsScreen />);
+    await userEvent.click(screen.getByRole('tab', { name: 'Blacklist' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    let dialog = await screen.findByRole('dialog');
+    await userEvent.selectOptions(within(dialog).getByLabelText('Action'), 'WATCH');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(api.last('PATCH', '/visitors/blacklist/5')?.body).toMatchObject({
+        action: 'WATCH',
+        expiresAt: null,
+        version: 1,
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/Reason/), 'Settled with the committee');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    await waitFor(() =>
+      expect(api.last('POST', '/visitors/blacklist/5/remove')?.body).toEqual({
+        reason: 'Settled with the committee',
+        version: 1,
+      }),
+    );
+  });
+
+  it('GateCard asks again after a network failure', async () => {
+    signInAs(VIEW);
+    mockApi({ 'GET /visitors/summary': err(500, 'INTERNAL_ERROR') });
+    const first = wrap(<GateCard />);
+    await waitFor(() => expect(first.container.querySelector('[data-testid="gate-inside"]')).toBeNull());
+    first.unmount();
+    mockApi({ 'GET /visitors/summary': ok(summaryRaw()) });
+    wrap(<GateCard />);
+    expect(await screen.findByTestId('gate-inside')).toHaveTextContent('4 visitors inside now');
   });
 });
