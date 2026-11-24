@@ -161,7 +161,15 @@ export const securityService = {
     patch(`${IN}/${id}`, body, mapIncident),
 
   // SOS (8.8): always on, so reads keep the global 402 handling out of the way too.
-  sosList: (q: SosQuery = {}): Promise<Paged<SosAlert>> => list(SOS, q, SOS_LIST_KEYS, mapSos),
+  /** `background` polls send `X-User-Activity: 0` so the idle timer is not bumped. */
+  sosList: async (q: SosQuery = {}, opts: { background?: boolean } = {}): Promise<Paged<SosAlert>> => {
+    const r = await apiList<unknown>(SOS, {
+      ...read,
+      query: pick(q, SOS_LIST_KEYS),
+      ...(opts.background ? { activity: false } : {}),
+    });
+    return paged(r.data, r.pagination, mapSos);
+  },
   sos: (id: number): Promise<SosDetail> => api<unknown>(`${SOS}/${id}`, read).then(mapSosDetail),
   raiseSos: (body: SosInput): Promise<SosRaised> => post(SOS, body, mapSosRaised, true),
   acknowledgeSos: (id: number): Promise<SosAlert> => post(`${SOS}/${id}/acknowledge`, {}, mapSos),

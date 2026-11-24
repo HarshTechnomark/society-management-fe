@@ -51,7 +51,11 @@ export interface GuardShift {
   endedAt: string | null;
   endReason: string | null;
   handoverNote: string | null;
+  /** The guard the shift was handed to (8.4.4). */
+  handoverToName: string | null;
   handoverAcknowledgedAt: string | null;
+  handoverAcknowledgedByName: string | null;
+  cancelReason: string | null;
   version: number;
 }
 
@@ -94,11 +98,11 @@ export interface Checkpoint {
 export interface CheckpointInput {
   locationNodeId: number;
   name: string;
-  nfcUid?: string;
-  latitude?: number;
-  longitude?: number;
+  nfcUid?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   radiusMeters?: number;
-  instructions?: string;
+  instructions?: string | null;
   sortOrder?: number;
 }
 
@@ -148,8 +152,17 @@ export interface PatrolScan {
   outOfOrder: boolean;
 }
 
+export interface RoundCheckpoint {
+  id: number;
+  name: string;
+  scanned: boolean;
+  valid: boolean;
+}
+
 export interface PatrolRoundDetail extends PatrolRound {
   scans: PatrolScan[];
+  /** The checkpoints of the round in plan order, with whether each was scanned (and validly). */
+  checkpoints: RoundCheckpoint[];
 }
 
 export interface Compliance {
@@ -249,10 +262,10 @@ export interface IncidentInput {
 export interface IncidentPatch {
   status?: IncidentStatus;
   severity?: Severity;
-  assignedToUserId?: number;
+  assignedToUserId?: number | null;
   actionNote?: string;
   closureNote?: string;
-  helpdeskTicketId?: number;
+  helpdeskTicketId?: number | null;
   fileIds?: number[];
   version: number;
 }

@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { ConfirmReason } from '@/components/common/ConfirmReason';
+import { EmptyState } from '@/components/common/EmptyState';
 import { FormDialog, KV } from '@/components/residents/common';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
@@ -17,6 +18,15 @@ import { LoadState } from '@/components/visitors/common';
 import { gateError, shortDateTime, timeText } from '@/components/visitors/format';
 import { SHIFT_LABEL, SHIFT_TONE, addDays, istDate, weekStart } from './format';
 import { GateSelect, useGuards, usePlaces, type Gate } from './pickers';
+
+const END_REASON: Record<string, string> = {
+  HANDOVER: 'Handed over',
+  LOGOUT: 'Signed out',
+  TIMEOUT: 'Timed out',
+  ADMIN: 'Ended by the office',
+  TAKEOVER: 'Taken over on another device',
+  REVOKED: 'Device revoked',
+};
 
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -128,9 +138,10 @@ export function RosterTab({ canCreate, canEdit }: { canCreate: boolean; canEdit:
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<GuardShift | null>(null);
   const [action, setAction] = useState<'cancel' | 'end' | null>(null);
+  // 8.13.3: `from` and `to` are ISO instants with an offset (India time), at most 31 days apart.
   const query = {
-    from: week,
-    to: addDays(week, 6),
+    from: `${week}T00:00:00+05:30`,
+    to: `${addDays(week, 6)}T23:59:59+05:30`,
     sortBy: 'plannedStart' as const,
     sortOrder: 'asc' as const,
     limit: 100,
@@ -176,14 +187,11 @@ export function RosterTab({ canCreate, canEdit }: { canCreate: boolean; canEdit:
             .map(s => ({ key: String(s.gate?.id), name: s.gate?.name ?? 'Gate' }));
           const all = [...lanes, ...extra.filter((l, i) => extra.findIndex(x => x.key === l.key) === i)];
           return items.length === 0 ? (
-            <p className="py-6 text-center text-[14px] text-muted">
-              No shifts this week.{' '}
-              {canCreate && (
-                <button type="button" className="font-semibold underline" onClick={() => setAdding(true)}>
-                  Add shifts
-                </button>
-              )}
-            </p>
+            <EmptyState
+              title="No shifts this week"
+              text="Roster guards per gate so missed shifts are flagged."
+              action={canCreate ? <Button onClick={() => setAdding(true)}>Add shifts</Button> : undefined}
+            />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] table-fixed text-[13px]">
@@ -225,6 +233,11 @@ export function RosterTab({ canCreate, canEdit }: { canCreate: boolean; canEdit:
                                 </span>
                                 {s.status !== 'SCHEDULED' && (
                                   <Chip tone={SHIFT_TONE[s.status]}>{SHIFT_LABEL[s.status]}</Chip>
+                                )}
+                                {s.handoverNote && (
+                                  <span className="mt-1 block truncate text-[12px] italic text-muted">
+                                    Note: {s.handoverNote}
+                                  </span>
                                 )}
                               </button>
                             ))}
@@ -282,9 +295,16 @@ export function RosterTab({ canCreate, canEdit }: { canCreate: boolean; canEdit:
             </KV>
             <KV label="Started">{shortDateTime(open.startedAt)}</KV>
             <KV label="Ended">{shortDateTime(open.endedAt)}</KV>
+            {open.endReason && <KV label="End reason">{END_REASON[open.endReason] ?? open.endReason}</KV>}
+            {open.cancelReason && <KV label="Cancel reason">{open.cancelReason}</KV>}
             <KV label="Handover note">{open.handoverNote ?? '-'}</KV>
+            {open.handoverToName && <KV label="Handed to">{open.handoverToName}</KV>}
             <KV label="Handover acknowledged">
-              {open.handoverAcknowledgedAt ? shortDateTime(open.handoverAcknowledgedAt) : '-'}
+              {open.handoverAcknowledgedAt
+                ? [shortDateTime(open.handoverAcknowledgedAt), open.handoverAcknowledgedByName]
+                    .filter(Boolean)
+                    .join(' · ')
+                : '-'}
             </KV>
           </dl>
         </Modal>

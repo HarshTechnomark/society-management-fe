@@ -16,6 +16,7 @@ import { securityService } from '@/services/security.service';
 import type { Checkpoint, PatrolPlan, PatrolRound } from '@/types/security';
 import { LoadState, Pager, Table, td, tr } from '@/components/visitors/common';
 import { fieldErrorsOf, gateError, plainError, shortDateTime, timeText } from '@/components/visitors/format';
+import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import {
   HHMM,
@@ -58,11 +59,16 @@ function CheckpointDialog({
         if (tag && !/^[0-9A-F]{8,32}$/.test(tag)) e.nfcUid = 'NFC tag: 8 to 32 hex characters.';
         setErrors(e);
         if (Object.keys(e).length) return { error: 'Check the highlighted fields.' };
+        // On edit an emptied field is sent as null so the server clears it.
         const body = {
           locationNodeId: Number(place),
           name: n,
-          ...(tag ? { nfcUid: tag } : {}),
-          ...(instructions.trim() ? { instructions: instructions.trim() } : {}),
+          ...(tag ? { nfcUid: tag } : cp?.nfcUid ? { nfcUid: null } : {}),
+          ...(instructions.trim()
+            ? { instructions: instructions.trim() }
+            : cp?.instructions
+              ? { instructions: null }
+              : {}),
         };
         try {
           if (cp) await securityService.updateCheckpoint(cp.id, { ...body, version: cp.version });
@@ -99,6 +105,32 @@ function CheckpointDialog({
   );
 }
 
+const esc = (t: string) =>
+  t.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+/** A print sheet with only the checkpoint QR (falls back to printing the page when pop-ups are blocked). */
+export async function printCheckpointQr(cp: Checkpoint): Promise<void> {
+  if (!cp.qrUrl) return;
+  const win = window.open('', '_blank', 'width=600,height=760');
+  if (!win) {
+    window.print();
+    return;
+  }
+  const { default: QRCode } = await import('qrcode');
+  const img = await QRCode.toDataURL(cp.qrUrl, { margin: 2, width: 480, errorCorrectionLevel: 'M' });
+  win.document.write(
+    `<!doctype html><title>${esc(cp.name)}</title>` +
+      '<body style="font-family:sans-serif;text-align:center;padding:24px">' +
+      `<h1 style="font-size:28px;margin:0 0 4px">${esc(cp.name)}</h1>` +
+      (cp.locationName ? `<p style="font-size:16px;margin:0 0 16px">${esc(cp.locationName)}</p>` : '') +
+      `<img src="${img}" width="420" height="420" alt="">` +
+      '<p style="font-size:14px">Patrol checkpoint. Scan with the gate console.</p></body>',
+  );
+  win.document.close();
+  win.focus();
+  win.print();
+}
+
 function QrModal({ cp, onClose }: { cp: Checkpoint; onClose: () => void }) {
   return (
     <Modal
@@ -111,7 +143,7 @@ function QrModal({ cp, onClose }: { cp: Checkpoint; onClose: () => void }) {
           <Button variant="ghost" onClick={onClose}>
             Close
           </Button>
-          <Button onClick={() => window.print()}>Print</Button>
+          <Button onClick={() => void printCheckpointQr(cp)}>Print</Button>
         </>
       }
     >
@@ -264,6 +296,22 @@ const slug = (s: string) =>
     .replace(/^-|-$/g, '')
     .slice(0, 30);
 
+/** Keeps the typed text (commas and spaces included) while the plan gets the parsed `HH:MM` list. */
+function StartTimesInput({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+  const [text, setText] = useState(value.join(', '));
+  return (
+    <Input
+      label="Start times"
+      value={text}
+      onChange={e => {
+        setText(e.target.value);
+        onChange(e.target.value.split(/[\s,]+/).filter(Boolean));
+      }}
+      hint="Like 22:00, 01:00, 04:00"
+    />
+  );
+}
+
 function PlansSection({ canEdit }: { canEdit: boolean }) {
   const toast = useToast();
   const load = useLoad(() => securityService.plans(), 'plans');
@@ -278,6 +326,22 @@ function PlansSection({ canEdit }: { canEdit: boolean }) {
   const checkpoints = cps.data?.items ?? [];
   const edit = (i: number, p: Partial<PatrolPlan>) =>
     setDraft(plans.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const addPlan = () => {
+    let n = plans.length + 1;
+    while (plans.some(p => p.key === `plan-${n}`)) n += 1;
+    setDraft([
+      ...plans,
+      {
+        key: `plan-${n}`,
+        name: '',
+        startTimes: [],
+        windowMinutes: 45,
+        checkpointIds: [],
+        ordered: false,
+        active: true,
+      },
+    ]);
+  };
   const save = async () => {
     const e = planErrors(plans);
     setProblems(e);
@@ -323,7 +387,11 @@ function PlansSection({ canEdit }: { canEdit: boolean }) {
               </Alert>
             )}
             {plans.length === 0 && (
-              <p className="text-[14px] text-muted">No patrol plans. Rounds are only ad hoc.</p>
+              <EmptyState
+                title="No patrol plans"
+                text="Without a plan, rounds are only the ad hoc ones guards start."
+                action={canEdit ? <Button onClick={addPlan}>Add plan</Button> : undefined}
+              />
             )}
             {plans.map((p, i) => (
               <fieldset key={i} className="rounded-2xl bg-white/50 p-3" disabled={!canEdit}>
@@ -339,11 +407,11 @@ function PlansSection({ canEdit }: { canEdit: boolean }) {
                       })
                     }
                   />
-                  <Input
-                    label="Start times"
-                    value={p.startTimes.join(', ')}
-                    onChange={e => edit(i, { startTimes: e.target.value.split(/[\s,]+/).filter(Boolean) })}
-                    hint="Like 22:00, 01:00, 04:00"
+                  <StartTimesInput
+                    // Remount (re-read the saved times) when plans are added, removed, discarded or saved.
+                    key={`${i}:${plans.length}:${draft === null}:${load.data?.version}`}
+                    value={p.startTimes}
+                    onChange={t => edit(i, { startTimes: t })}
                   />
                   <Input
                     label="Window (minutes)"
@@ -394,26 +462,9 @@ function PlansSection({ canEdit }: { canEdit: boolean }) {
                 </div>
               </fieldset>
             ))}
-            {canEdit && plans.length < 10 && (
+            {canEdit && plans.length > 0 && plans.length < 10 && (
               <div>
-                <Button
-                  size="sm"
-                  variant="glass"
-                  onClick={() =>
-                    setDraft([
-                      ...plans,
-                      {
-                        key: `plan-${plans.length + 1}`,
-                        name: '',
-                        startTimes: [],
-                        windowMinutes: 45,
-                        checkpointIds: [],
-                        ordered: false,
-                        active: true,
-                      },
-                    ])
-                  }
-                >
+                <Button size="sm" variant="glass" onClick={addPlan}>
                   Add plan
                 </Button>
               </div>
@@ -445,6 +496,27 @@ function RoundDrawer({ id, onClose }: { id: number; onClose: () => void }) {
             {r.validScanCount} of {r.expectedCount} checkpoints
             {r.startedByName ? ` · ${r.startedByName}` : ''}
           </p>
+          {r.checkpoints.length > 0 && (
+            <ul aria-label="Checkpoints of the round" className="mb-3 flex flex-wrap gap-1.5">
+              {r.checkpoints.map(c => (
+                <li key={c.id}>
+                  <Chip
+                    tone={
+                      c.valid
+                        ? 'ok'
+                        : c.scanned
+                          ? 'warn'
+                          : r.status === 'MISSED' || r.status === 'PARTIAL'
+                            ? 'bad'
+                            : 'neutral'
+                    }
+                  >
+                    {c.name}: {c.valid ? 'scanned' : c.scanned ? 'not valid' : 'not scanned'}
+                  </Chip>
+                </li>
+              ))}
+            </ul>
+          )}
           {r.scans.length === 0 ? (
             <p className="text-[14px] text-muted">No scans.</p>
           ) : (
@@ -492,8 +564,23 @@ function RoundsSection() {
   const [to, setTo] = useState(() => todayIST());
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<PatrolRound | null>(null);
-  const query = { from, to, sortBy: 'scheduledStart' as const, sortOrder: 'desc' as const, page, limit: 20 };
-  const load = useLoad(() => securityService.rounds(query), JSON.stringify(query));
+  // 8.6.4: `from` and `to` are ISO instants with an offset (India days), at most 31 days apart.
+  const query = {
+    from: `${from}T00:00:00+05:30`,
+    to: `${to}T23:59:59+05:30`,
+    sortBy: 'scheduledStart' as const,
+    sortOrder: 'desc' as const,
+    page,
+    limit: 20,
+  };
+  const tooLong = Date.parse(to) - Date.parse(from) > 30 * 86400000 || to < from;
+  const load = useLoad(
+    () =>
+      tooLong
+        ? Promise.reject(new Error('Choose a range of up to 31 days, with From before To.'))
+        : securityService.rounds(query),
+    JSON.stringify(query),
+  );
   return (
     <Section title="Rounds">
       <div className="grid gap-x-3 sm:grid-cols-2">
@@ -537,7 +624,18 @@ function RoundsSection() {
                   className={`${tr} cursor-pointer hover:bg-white/40`}
                   onClick={() => setOpen(r)}
                 >
-                  <td className={`${td} font-semibold`}>{r.planName}</td>
+                  <td className={td}>
+                    <button
+                      type="button"
+                      className="text-left font-semibold underline-offset-2 hover:underline"
+                      onClick={e => {
+                        e.stopPropagation();
+                        setOpen(r);
+                      }}
+                    >
+                      {r.planName}
+                    </button>
+                  </td>
                   <td className={td}>{shortDateTime(r.scheduledStart)}</td>
                   <td className={td}>
                     {r.validScanCount} of {r.expectedCount} (

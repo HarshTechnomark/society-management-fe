@@ -309,8 +309,10 @@ function ManageIncident({ incident, onSaved }: { incident: Incident; onSaved: ()
   const saveDetails = () => {
     const body: IncidentPatch = { version: incident.version };
     if (severity !== incident.severity) body.severity = severity;
-    if (assignee && Number(assignee) !== incident.assignedToUserId) body.assignedToUserId = Number(assignee);
-    if (ticket && Number(ticket) !== incident.helpdeskTicketId) body.helpdeskTicketId = Number(ticket);
+    const assignTo = assignee ? Number(assignee) : null;
+    if (assignTo !== incident.assignedToUserId) body.assignedToUserId = assignTo;
+    const ticketId = ticket ? Number(ticket) : null;
+    if (ticketId !== incident.helpdeskTicketId) body.helpdeskTicketId = ticketId;
     if (files.length) body.fileIds = files.map(f => f.fileId);
     if (Object.keys(body).length === 1) return setError('Nothing changed.');
     void run(body, 'Incident saved');
@@ -534,6 +536,7 @@ export function IncidentsTab({ canEdit }: { canEdit: boolean }) {
         isEmpty={d => d.items.length === 0}
         empty={{
           title: 'No incidents',
+          text: 'Incidents reported by guards, from SOS alerts and patrol rounds show here.',
           action: canEdit ? <Button onClick={() => setCreating(true)}>Report incident</Button> : undefined,
         }}
       >
@@ -547,7 +550,16 @@ export function IncidentsTab({ canEdit }: { canEdit: boolean }) {
                   onClick={() => setOpenId(i.id)}
                 >
                   <td className={td}>
-                    <span className="block font-semibold">{i.title}</span>
+                    <button
+                      type="button"
+                      className="block text-left font-semibold underline-offset-2 hover:underline"
+                      onClick={e => {
+                        e.stopPropagation();
+                        setOpenId(i.id);
+                      }}
+                    >
+                      {i.title}
+                    </button>
                     <span className="block text-[12.5px] text-muted">
                       {[CATEGORY_LABEL[i.category], i.locationName ?? i.locationText, SOURCE_LABEL[i.source]]
                         .filter(Boolean)

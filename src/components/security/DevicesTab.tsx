@@ -114,6 +114,54 @@ function AddDeviceDialog({
   );
 }
 
+/** Rename a device or move it to another gate (8.13.2 PATCH; empty gate = roving). */
+function EditDeviceDialog({
+  device,
+  onClose,
+  onDone,
+}: {
+  device: GuardDevice;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const { gates } = usePlaces();
+  const [name, setName] = useState(device.name);
+  const [gate, setGate] = useState(device.gate ? String(device.gate.id) : '');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  return (
+    <FormDialog
+      title={`Edit ${device.name}`}
+      submitLabel="Save"
+      onClose={onClose}
+      onDone={onDone}
+      onSubmit={async () => {
+        const n = name.trim();
+        if (n.length < 2 || n.length > 60) {
+          setErrors({ name: 'Name: 2 to 60 characters.' });
+          return { error: '' };
+        }
+        const gateNodeId = gate ? Number(gate) : null;
+        const body: { name?: string; gateNodeId?: number | null; version: number } = {
+          version: device.version,
+        };
+        if (n !== device.name) body.name = n;
+        if (gateNodeId !== (device.gate?.id ?? null)) body.gateNodeId = gateNodeId;
+        if (Object.keys(body).length === 1) return { error: 'Nothing changed.' };
+        try {
+          await securityService.updateDevice(device.id, body);
+          return { message: 'Device saved' };
+        } catch (e) {
+          setErrors(fieldErrorsOf(e));
+          return { error: gateError(e) };
+        }
+      }}
+    >
+      <Input label="Name" value={name} onChange={e => setName(e.target.value)} error={errors.name} required />
+      <GateSelect gates={gates} value={gate} onChange={setGate} error={errors.gateNodeId} />
+    </FormDialog>
+  );
+}
+
 /** Guards and devices tab (spec 11.3, 8.13.1, 8.13.2). */
 export function DevicesTab({
   canCreate,
@@ -130,6 +178,7 @@ export function DevicesTab({
   const [adding, setAdding] = useState(false);
   const [code, setCode] = useState<{ name: string; code: PairingCode } | null>(null);
   const [revoking, setRevoking] = useState<GuardDevice | null>(null);
+  const [editing, setEditing] = useState<GuardDevice | null>(null);
   const [resetting, setResetting] = useState<{ device: GuardDevice; userId: number; name: string } | null>(
     null,
   );
@@ -220,6 +269,13 @@ export function DevicesTab({
                   </td>
                   <td className={`${td} whitespace-nowrap text-right`}>
                     {d.status !== 'REVOKED' && canEdit && (
+                      <>
+                        <Button size="xs" variant="ghost" onClick={() => setEditing(d)}>
+                          Edit
+                        </Button>{' '}
+                      </>
+                    )}
+                    {d.status !== 'REVOKED' && canEdit && (
                       <Button
                         size="xs"
                         variant="glass"
@@ -264,6 +320,16 @@ export function DevicesTab({
           onCreated={(name, c) => {
             setAdding(false);
             setCode({ name, code: c });
+            load.reload();
+          }}
+        />
+      )}
+      {editing && (
+        <EditDeviceDialog
+          device={editing}
+          onClose={() => setEditing(null)}
+          onDone={() => {
+            setEditing(null);
             load.reload();
           }}
         />
