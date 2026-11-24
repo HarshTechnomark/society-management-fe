@@ -71,6 +71,7 @@ export const passRaw = (over: object = {}) => ({
   unitId: 340,
   unitLabel: 'B-1203',
   visitorName: 'Rahul Mehta',
+  visitorMobileMasked: '98XXXXX111',
   visitorType: 'GUEST',
   guestCount: 2,
   validFrom: '2026-11-02T12:30:00.000Z',

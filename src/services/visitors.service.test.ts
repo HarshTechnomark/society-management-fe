@@ -171,6 +171,12 @@ describe('mappers', () => {
       mapPass(passRaw({ passType: 'RECURRING', daysOfWeek: 31, windowStart: '07:00:00' })).windowStart,
     ).toBe('07:00');
   });
+  it('keeps only the masked visitor mobile of a pass', () => {
+    const p = mapPass(passRaw({ visitorMobile: '9820011111' }));
+    expect(p.visitorMobileMasked).toBe('98XXXXX111');
+    expect(p).not.toHaveProperty('visitorMobile');
+    expect(mapPass(passRaw({ visitorMobileMasked: null })).visitorMobileMasked).toBeNull();
+  });
   it('works out a parcel age when the API leaves it out', () => {
     const now = Date.parse('2026-11-19T08:00:00.000Z');
     expect(mapDelivery(deliveryRaw({ ageHours: undefined }), now).ageHours).toBe(24);

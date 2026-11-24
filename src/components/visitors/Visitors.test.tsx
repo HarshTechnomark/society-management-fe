@@ -195,6 +195,9 @@ describe('tabs', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Passes' }));
     expect(await screen.findByText('Society event')).toBeInTheDocument();
     expect(screen.getAllByText('0 of 1')).toHaveLength(2);
+    // passes show the masked mobile only, with no reveal action (BR-17-59)
+    expect(screen.getAllByText(/98XXXXX111/)).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /reveal|show number/i })).not.toBeInTheDocument();
     await userEvent.click(screen.getAllByRole('button', { name: 'Cancel' })[0]);
     const dialog = await screen.findByRole('dialog');
     const reason = within(dialog).getByLabelText('Reason (optional)');

@@ -83,7 +83,9 @@ export function PassesTab({ canEdit }: { canEdit: boolean }) {
                   <td data-label="Visitor" className={td}>
                     <span className="block font-semibold">{p.visitorName}</span>
                     <span className="block text-[12.5px] text-muted">
-                      {[TYPE_LABEL[p.visitorType], p.purpose].filter(Boolean).join(' · ')}
+                      {[TYPE_LABEL[p.visitorType], p.visitorMobileMasked, p.purpose]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </span>
                   </td>
                   <td data-label="Flat" className={td}>

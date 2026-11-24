@@ -214,6 +214,8 @@ export function mapPass(raw: unknown): VisitorPass {
     unitId: numOrNull(r.unitId),
     unitLabel: strOrNull(r.unitLabel),
     visitorName: str(r.visitorName),
+    // only the masked form is kept: a full `visitorMobile` is never mapped for the admin screens
+    visitorMobileMasked: strOrNull(r.visitorMobileMasked),
     visitorType: str(r.visitorType, 'GUEST') as VisitorType,
     purpose: strOrNull(r.purpose),
     guestCount: num(r.guestCount, 1),

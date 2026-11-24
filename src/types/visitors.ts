@@ -134,6 +134,8 @@ export interface VisitorPass {
   unitId: number | null;
   unitLabel: string | null;
   visitorName: string;
+  /** Always masked (`98XXXXX678`); admin pass routes never return the full number (BR-17-59). */
+  visitorMobileMasked: string | null;
   visitorType: VisitorType;
   purpose: string | null;
   guestCount: number;
