@@ -19,7 +19,15 @@ import {
   SOS_LIST_KEYS,
   securityService,
 } from './security.service';
-import { computeCompliance, mapCheckpoint, mapIncident, mapKey, mapRound } from './securityMappers';
+import {
+  computeCompliance,
+  mapCheckpoint,
+  mapIncident,
+  mapKey,
+  mapRound,
+  mapRoundDetail,
+  mapShift,
+} from './securityMappers';
 
 beforeEach(resetAll);
 
@@ -231,5 +239,41 @@ describe('incidents, SOS, cards and keys', () => {
     expect(mapKey(keyRaw({ status: 'RETURNED' }), Date.parse('2026-11-19T09:00:00.000Z')).overdue).toBe(
       false,
     );
+  });
+});
+
+describe('backend contract shapes (17.1, 17.4)', () => {
+  it('maps handover names on a shift and checkpoints of a round detail', () => {
+    const s = mapShift(
+      shiftRaw({
+        handoverToName: 'Ravi Kumar',
+        handoverAcknowledgedByName: 'Ravi Kumar',
+        cancelReason: null,
+        endReason: 'HANDOVER',
+      }),
+    );
+    expect(s.handoverToName).toBe('Ravi Kumar');
+    expect(s.handoverAcknowledgedByName).toBe('Ravi Kumar');
+    const r = mapRoundDetail({
+      ...roundRaw(),
+      checkpoints: [
+        { id: 41, name: 'Pump room', sortOrder: 1, instructions: null, scanned: true, valid: false },
+      ],
+      scans: [],
+    });
+    expect(r.checkpoints).toEqual([{ id: 41, name: 'Pump room', scanned: true, valid: false }]);
+  });
+  it('sends background SOS polls without bumping the idle timer', async () => {
+    const api = mockApi({ 'GET /security/sos': ok([sosRaw()]) });
+    await securityService.sosList({ status: 'RAISED' }, { background: true });
+    await securityService.sosList({ status: 'RAISED' });
+    const header = (i: number) =>
+      new Headers((api.fn.mock.calls[i][1] as RequestInit).headers).get('X-User-Activity');
+    expect(header(0)).toBe('0');
+    expect(header(1)).not.toBe('0');
+  });
+  it('reads the patrol plans version 0 of a society without a saved setting', async () => {
+    mockApi({ 'GET /security/patrol-plans': ok({ plans: [], version: 0 }) });
+    expect((await securityService.plans()).version).toBe(0);
   });
 });

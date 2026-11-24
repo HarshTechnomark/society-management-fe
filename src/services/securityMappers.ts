@@ -98,7 +98,10 @@ export function mapShift(raw: unknown): GuardShift {
     endedAt: strOrNull(r.endedAt),
     endReason: strOrNull(r.endReason),
     handoverNote: strOrNull(r.handoverNote),
+    handoverToName: strOrNull(r.handoverToName),
     handoverAcknowledgedAt: strOrNull(r.handoverAcknowledgedAt),
+    handoverAcknowledgedByName: strOrNull(r.handoverAcknowledgedByName),
+    cancelReason: strOrNull(r.cancelReason),
     version: num(r.version, 1),
   };
 }
@@ -165,6 +168,10 @@ export function mapRoundDetail(raw: unknown): PatrolRoundDetail {
   const r = obj(raw);
   return {
     ...mapRound(r),
+    checkpoints: arr(r.checkpoints).map(c => {
+      const o = obj(c);
+      return { id: num(o.id), name: str(o.name), scanned: bool(o.scanned), valid: bool(o.valid) };
+    }),
     scans: arr(r.scans).map(s => {
       const o = obj(s);
       return {

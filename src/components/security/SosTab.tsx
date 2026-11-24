@@ -247,10 +247,10 @@ export function SosTab({ canEdit }: { canEdit: boolean }) {
   const [raising, setRaising] = useState(false);
   const [busy, setBusy] = useState<number | null>(null);
   const active = usePolled(
-    async () => {
+    async background => {
       const [raised, acked] = await Promise.all([
-        securityService.sosList({ status: 'RAISED', limit: 50 }),
-        securityService.sosList({ status: 'ACKNOWLEDGED', limit: 50 }),
+        securityService.sosList({ status: 'RAISED', sortOrder: 'asc', limit: 50 }, { background }),
+        securityService.sosList({ status: 'ACKNOWLEDGED', sortOrder: 'asc', limit: 50 }, { background }),
       ]);
       return [...raised.items, ...acked.items];
     },
@@ -333,12 +333,35 @@ export function SosTab({ canEdit }: { canEdit: boolean }) {
       {active.data && active.data.length === 0 && (
         <p className="mb-3 text-[14px] text-muted">No open SOS alerts.</p>
       )}
+      {active.error != null && (
+        <div className="mb-4">
+          <ErrorState
+            error={plainError(active.error)}
+            action={
+              <Button size="sm" onClick={active.reload}>
+                Try again
+              </Button>
+            }
+          />
+        </div>
+      )}
+      {active.loading && !active.data && (
+        <div className="skeleton mb-4 h-16 w-full" aria-busy="true" aria-label="Loading open alerts" />
+      )}
       <h3 className="mb-2 text-[14px] font-bold uppercase tracking-wide text-muted">History</h3>
       <LoadState
         load={history}
         feature="SOS"
         isEmpty={d => d.items.length === 0}
-        empty={{ title: 'No SOS alerts yet' }}
+        empty={{
+          title: 'No SOS alerts yet',
+          text: 'Alerts raised by residents, guards or the office show here.',
+          action: canEdit ? (
+            <Button variant="danger" onClick={() => setRaising(true)}>
+              Raise SOS
+            </Button>
+          ) : undefined,
+        }}
       >
         {data => (
           <>
@@ -350,9 +373,16 @@ export function SosTab({ canEdit }: { canEdit: boolean }) {
                   onClick={() => setOpenId(s.id)}
                 >
                   <td className={td}>
-                    <span className="block font-semibold">
+                    <button
+                      type="button"
+                      className="block text-left font-semibold underline-offset-2 hover:underline"
+                      onClick={e => {
+                        e.stopPropagation();
+                        setOpenId(s.id);
+                      }}
+                    >
                       {SOS_CATEGORY_LABEL[s.category]} · {s.unitLabel ?? s.locationName ?? '-'}
-                    </span>
+                    </button>
                     <span className="block text-[12.5px] text-muted">{s.raisedByName ?? ''}</span>
                   </td>
                   <td className={td}>{shortDateTime(s.createdAt)}</td>
