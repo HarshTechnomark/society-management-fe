@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { err, mockApi, navigationMock, ok, resetAll, router, sampleMe } from '@/test/helpers';
@@ -29,6 +29,22 @@ describe('MfaScreen', () => {
       method: 'TOTP',
       code: '654321',
     });
+  });
+
+  it('submits once: Verify after the auto-submit does not spend the challenge again', async () => {
+    seed();
+    const api = mockApi({ 'POST /auth/mfa/verify': ok({ status: 'SIGNED_IN', me: sampleMe() }) });
+    render(<MfaScreen />);
+    await userEvent.click(await screen.findByLabelText('Digit 1 of 6'));
+    await userEvent.keyboard('654321');
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/admin'));
+    const verify = screen.getByRole('button', { name: /Verify and continue|Please wait/ });
+    expect(verify).toBeDisabled();
+    fireEvent.click(verify);
+    await new Promise(r => setTimeout(r, 20));
+    const verifies = api.fn.mock.calls.filter(c => String(c[0]).endsWith('/auth/mfa/verify'));
+    expect(verifies).toHaveLength(1);
+    expect(router.replace).not.toHaveBeenCalled();
   });
 
   it('shows attempts left on a wrong code', async () => {
