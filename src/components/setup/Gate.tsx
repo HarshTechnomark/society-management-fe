@@ -43,14 +43,16 @@ export function Gate({
       </Page>
     );
   if (!feature) return <>{children}</>;
+  // The plan prompt starts with the title ("Parking reports is not part of …"); the access line keeps it as given.
+  const heading = title.charAt(0).toUpperCase() + title.slice(1);
   return (
     <FeatureGate
       feature={feature}
       readable={readable}
-      title={title}
+      title={heading}
       fallback={
         <Page>
-          <PlanLocked title={title} />
+          <PlanLocked title={heading} />
         </Page>
       }
     >

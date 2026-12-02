@@ -426,6 +426,7 @@ describe('guard Report violation (11.3)', () => {
   it('shows the plan lock without parking fines', async () => {
     show(<GateReportViolationScreen />, {}, GUARD, []);
     expect(await screen.findByText(/Not available in your plan|Not in your plan/)).toBeInTheDocument();
+    expect(screen.getByText(/^Parking violations is not (available|part)/)).toBeInTheDocument();
   });
 });
 
