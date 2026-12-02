@@ -38,6 +38,7 @@ const AP = PERMISSIONS.approvals.inbox.view;
 const HD = PERMISSIONS.helpdesk;
 const CM = PERMISSIONS.communication;
 const SEC = PERMISSIONS.security;
+const AM = PERMISSIONS.amenities;
 
 /** Links to the admin pages that exist today (modules 02, 03, 05, 07 to 14). */
 export const ADMIN_NAV: NavGroup[] = [
@@ -163,6 +164,29 @@ export const ADMIN_NAV: NavGroup[] = [
         href: '/admin/security',
         label: 'Security',
         keys: [SEC.guards.view, SEC.incidents.view, SEC.accessCards.view],
+      },
+    ],
+  },
+  {
+    title: 'Amenities',
+    items: [
+      {
+        href: '/admin/amenities',
+        label: 'Amenities',
+        keys: [AM.amenities.view],
+        feature: 'amenities.amenity_catalogue',
+      },
+      {
+        href: '/admin/bookings',
+        label: 'Bookings',
+        keys: [AM.bookings.view],
+        feature: 'amenities.amenity_catalogue',
+      },
+      {
+        href: '/admin/amenities/blackouts',
+        label: 'Blackouts',
+        keys: [AM.amenities.view],
+        feature: 'amenities.blackout_maintenance',
       },
     ],
   },

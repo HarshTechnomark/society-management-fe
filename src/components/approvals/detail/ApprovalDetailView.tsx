@@ -13,19 +13,19 @@ import { PERMISSIONS } from '@/constants/permissions';
 import { useLoad } from '@/hooks/useLoad';
 import { usePermission } from '@/hooks/usePermission';
 import { inr } from '@/lib/money';
+import { adminLink } from '@/components/notifications/format';
 import { approvalsService } from '@/services/approvals.service';
 import type { ApprovalDetail, ApprovalSlot } from '@/types/approvals';
 import {
-  ACTION_LABEL,
   STATUS_LABEL,
   STATUS_TONE,
   approvalError,
-  dateTime,
   isStale,
   plainError,
   reasonText,
   typeLabel,
 } from '../format';
+import { ApprovalHistory } from './ApprovalHistory';
 import { ApproveDialog } from './ApproveDialog';
 import { ReassignDialog, committeeMembers } from './ReassignDialog';
 
@@ -77,6 +77,8 @@ export function ApprovalDetailView({ id, onChanged }: { id: number; onChanged?: 
   const pending = d.status === 'PENDING';
   const onBehalf = actingFor ? { onBehalfOfUserId: Number(actingFor) } : {};
   const current = d.steps.find(s => s.state === 'CURRENT');
+  /** The card's link is app-relative (`/amenities/bookings/12`, `/notices/4`): resolve it inside the admin app. */
+  const itemHref = adminLink(d.link);
 
   /** Runs one decision: success closes the dialog and reloads; a changed item reloads quietly; other errors stay in a toast. */
   async function run(done: string, fn: () => Promise<unknown>) {
@@ -123,8 +125,8 @@ export function ApprovalDetailView({ id, onChanged }: { id: number; onChanged?: 
           ))}
         </dl>
       )}
-      {d.link && (
-        <Link href={d.link} className="text-[14px] font-semibold underline underline-offset-2">
+      {itemHref && (
+        <Link href={itemHref} className="text-[14px] font-semibold underline underline-offset-2">
           Open the item
         </Link>
       )}
@@ -163,20 +165,7 @@ export function ApprovalDetailView({ id, onChanged }: { id: number; onChanged?: 
 
       <section aria-label="History">
         <h3 className="mb-1 text-[15px] font-bold">What happened</h3>
-        <ol className="grid gap-2" data-testid="approval-timeline">
-          {d.actions.map((a, i) => (
-            <li key={i} className="border-l-2 border-[var(--line)] pl-3 text-[14px]">
-              <p>
-                <strong>{ACTION_LABEL[a.action] ?? a.action}</strong>
-                {a.actorName ? ` by ${a.actorName}` : ''}
-                {a.onBehalfOfName ? `, on behalf of ${a.onBehalfOfName}` : ''}
-              </p>
-              {a.comment && <p className="text-[13.5px]">{a.comment}</p>}
-              <p className="text-[12.5px] text-muted">{dateTime(a.at)}</p>
-            </li>
-          ))}
-          {d.actions.length === 0 && <li className="text-[13.5px] text-muted">Nothing yet.</li>}
-        </ol>
+        <ApprovalHistory actions={d.actions} />
       </section>
 
       {pending && my.onBehalfOptions.length > 0 && (

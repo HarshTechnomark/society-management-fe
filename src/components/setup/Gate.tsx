@@ -14,11 +14,14 @@ import { useMe } from '@/lib/auth';
 export function Gate({
   view,
   feature,
+  readable,
   title,
   children,
 }: {
   view: PermissionKey;
   feature?: string;
+  /** Let a feature kept read-only after a downgrade through (see `FeatureGate`). */
+  readable?: boolean;
   title: string;
   children: ReactNode;
 }) {
@@ -43,6 +46,7 @@ export function Gate({
   return (
     <FeatureGate
       feature={feature}
+      readable={readable}
       title={title}
       fallback={
         <Page>

@@ -125,4 +125,29 @@ describe('ConfirmReason', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
     expect(onConfirm).toHaveBeenCalledWith('no longer needed');
   });
+
+  it('shows and enforces the server maximum only when maxLength is given', async () => {
+    const onConfirm = vi.fn();
+    const { rerender } = render(
+      <ConfirmReason open title="Release" onCancel={() => {}} onConfirm={onConfirm} confirmLabel="Release" />,
+    );
+    expect(screen.getByLabelText(/Reason/)).not.toHaveAttribute('maxlength');
+    rerender(
+      <ConfirmReason
+        open
+        title="Release"
+        maxLength={10}
+        onCancel={() => {}}
+        onConfirm={onConfirm}
+        confirmLabel="Release"
+      />,
+    );
+    const input = screen.getByLabelText(/Reason/);
+    expect(input).toHaveAttribute('maxlength', '10');
+    expect(input).toHaveAccessibleDescription(/5 to 10 characters/);
+    await userEvent.type(input, 'refund in full now');
+    expect(input).toHaveValue('refund in ');
+    await userEvent.click(screen.getByRole('button', { name: 'Release' }));
+    expect(onConfirm).toHaveBeenCalledWith('refund in');
+  });
 });

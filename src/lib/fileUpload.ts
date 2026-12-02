@@ -17,7 +17,9 @@ export type FilePurpose =
   | 'TICKET_ATTACHMENT'
   | 'TICKET_PHOTO'
   | 'NOTICE_ATTACHMENT'
-  | 'SECURITY_EVIDENCE';
+  | 'SECURITY_EVIDENCE'
+  | 'AMENITY_PHOTO'
+  | 'BOOKING_DAMAGE_PHOTO';
 
 export interface FileUploader {
   upload(file: File, purpose: FilePurpose, opts?: UploadOptions): Promise<{ fileId: number }>;
