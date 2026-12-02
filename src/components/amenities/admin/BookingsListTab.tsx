@@ -7,7 +7,9 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { useToast } from '@/components/ui/Toast';
 import { LoadState, Pager, Table, cardTd as td, cardTr as tr } from '@/components/visitors/common';
+import { PERMISSIONS } from '@/constants/permissions';
 import { useLoad } from '@/hooks/useLoad';
+import { usePermission } from '@/hooks/usePermission';
 import { todayIST } from '@/lib/indiaDate';
 import { inr } from '@/lib/money';
 import { amenitiesAdminService } from '@/services/amenitiesAdmin.service';
@@ -82,13 +84,16 @@ export function BookingsListTab({
   const set = (p: Partial<BookingFilters>) => setF(prev => ({ ...prev, page: 1, ...p }));
   const query = bookingListQuery(f);
   const load = useLoad(() => amenitiesAdminService.bookings(query), `${JSON.stringify(query)}-${reloadKey}`);
+  // The Accountant has `amenities.bookings.view` but not `amenities.amenities.view`: the filter then takes the calendar
+  // lanes of today (active amenities), which need only the bookings right, instead of a list that would be refused.
+  const canListAmenities = usePermission(PERMISSIONS.amenities.amenities.view);
   const amenities = useLoad(
     () =>
-      amenitiesAdminService
-        .list({ limit: 100 })
-        .then(r => r.items)
-        .catch(() => []),
-    'list-amenities',
+      (canListAmenities
+        ? amenitiesAdminService.list({ limit: 100 }).then(r => r.items)
+        : amenitiesAdminService.calendar({ from: todayIST(), to: todayIST() }).then(r => r.amenities)
+      ).catch(() => []),
+    `list-amenities-${canListAmenities}`,
   );
 
   const exportCsv = async () => {

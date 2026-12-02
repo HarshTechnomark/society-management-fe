@@ -425,6 +425,21 @@ describe('Bookings list', () => {
     });
   });
 
+  it('fills the Amenity filter from the calendar lanes for the Accountant (no GET /amenities)', async () => {
+    signInAs(BK_VIEW, AM_FEATURES);
+    search.current = new URLSearchParams('tab=list');
+    const api = mockApi({
+      'GET /amenities': err(403, 'PERMISSION_DENIED'),
+      'GET /amenities/calendar': ok(calendar()),
+      'GET /bookings': ok([bookingRaw()], 'OK', pageOf(1)),
+    });
+    wrap(<BookingsScreen />);
+    const filter = await screen.findByLabelText(/^Amenity/);
+    await waitFor(() => expect(within(filter).getByRole('option', { name: 'Gym' })).toBeInTheDocument());
+    expect(within(filter).getByRole('option', { name: 'Clubhouse hall' })).toBeInTheDocument();
+    expect(api.calls.some(c => c.method === 'GET' && c.path === '/amenities')).toBe(false);
+  });
+
   it('exports CSV with the export key', async () => {
     signInAs(BK_ALL, AM_FEATURES);
     search.current = new URLSearchParams('tab=list');
