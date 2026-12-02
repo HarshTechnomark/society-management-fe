@@ -61,6 +61,7 @@ export function mapSlot(raw: unknown): Slot {
     isEvCharging: bool(s.isEvCharging),
     status: str(s.status, 'ACTIVE') as Slot['status'],
     version: num(s.version, 1),
+    onOffer: bool(s.onOffer),
     current: mapCurrent(s.current),
   };
   if ('evChargerType' in s) out.evChargerType = strOrNull(s.evChargerType) as Slot['evChargerType'];

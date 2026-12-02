@@ -54,6 +54,7 @@ export const SLOT_LIST_KEYS = [
   'locationNodeId',
   'isEvCharging',
   'allotted',
+  'offerable',
   'unitId',
   'q',
 ] as const;

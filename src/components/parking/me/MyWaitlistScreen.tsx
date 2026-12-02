@@ -168,7 +168,7 @@ function EntryCard({
       {entry.drawRef && entry.drawStatus && (
         <p className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-muted">
           Lottery {entry.drawRef}
-          {entry.drawRank != null ? `, rank ${entry.drawRank}` : ''}
+          {entry.drawRank != null && entry.drawStatus !== 'REJECTED' ? `, rank ${entry.drawRank}` : ''}
           <Chip tone={DRAW_CHIP[entry.drawStatus][1]}>{DRAW_CHIP[entry.drawStatus][0]}</Chip>
           <Link href={drawPath(entry.drawRef)} className="font-semibold text-navy underline">
             How was this decided?

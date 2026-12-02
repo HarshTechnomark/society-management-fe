@@ -14,6 +14,7 @@ import { useLoad } from '@/hooks/useLoad';
 import { usePermission } from '@/hooks/usePermission';
 import { shortDate } from '@/lib/money';
 import { parkingWaitlistService as svc } from '@/services/parking.me';
+import { drawKeyOf } from '@/services/parking.meMappers';
 import type { Draw, VehicleClass, WaitlistItem, WaitlistStatus } from '@/types/parking.me';
 import { DrawDialog } from './DrawDialog';
 import { type DrawFilter, DrawsList } from './DrawsList';
@@ -60,6 +61,10 @@ export function WaitlistTab() {
     </FeatureGate>
   );
 }
+
+/** The draw of a queue row: the rank only while the draw stands (PENDING / CONFIRMED); a rejected draw is named as such. */
+const drawLine = (r: WaitlistItem) =>
+  r.drawStatus === 'REJECTED' ? `${r.drawRef} (draw rejected)` : `Rank ${r.drawRank} in ${r.drawRef}`;
 
 function Inner() {
   const canEdit = usePermission(PERMISSIONS.parking.slots.edit);
@@ -134,10 +139,14 @@ function Inner() {
                 {r.offeredSlot.slotCode} until {whenText(r.offerExpiresAt)}
               </span>
             )}
-            {r.drawRef && r.drawRank != null && (
-              <span className="text-[12.5px] text-muted">
-                Rank {r.drawRank} in {r.drawRef}
-              </span>
+            {r.drawRef && (r.drawRank != null || r.drawStatus === 'REJECTED') && (
+              <button
+                type="button"
+                className="text-left text-[12.5px] text-muted underline"
+                onClick={() => setAction({ kind: 'draw', drawKey: drawKeyOf(r.drawRef!) })}
+              >
+                {drawLine(r)}
+              </button>
             )}
           </div>
         );

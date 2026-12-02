@@ -92,10 +92,13 @@ export const parkingWaitlistService = {
     api<unknown>(`/parking/waitlist/draws/${enc(drawKey)}/reject`, { method: 'POST', body: { reason } }).then(
       mapDraw,
     ),
-  /** Free RESIDENT slots of a class for the Offer and Run lottery pickers (8.2 list, first 100 by code). */
+  /**
+   * Offerable RESIDENT slots of a class for the Offer and Run lottery pickers (8.2 list, first 100 by code): `offerable=true` leaves out
+   * slots with a holder today or later and slots already on an open offer (BE README, BR-19-12 / BR-19-18).
+   */
   freeSlots: async (vehicleClass: VehicleClass) => {
     const r = await apiList<unknown>('/parking/slots', {
-      query: { vehicleClass, status: 'ACTIVE', slotUsage: 'RESIDENT', allotted: false, limit: 100 },
+      query: { vehicleClass, status: 'ACTIVE', slotUsage: 'RESIDENT', offerable: true, limit: 100 },
     });
     return r.data.map(mapSlotOption);
   },

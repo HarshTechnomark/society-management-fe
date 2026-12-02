@@ -293,6 +293,24 @@ describe('Waitlist (resident)', () => {
     expect(api.last('POST', '/me/parking/waitlist/4101/accept')?.body).toEqual({ version: 3 });
   });
 
+  it('hides the rank of a rejected draw but keeps the link to it', async () => {
+    signInAs(RES_PARKING_PERMS, PARKING_FEATURES);
+    mockApi({
+      'GET /me/parking': me([
+        meUnit({
+          waitlist: [waitlistItem({ drawRef: 'PLO/2026-27/000002', drawRank: 2, drawStatus: 'REJECTED' })],
+        }),
+      ]),
+    });
+    wrap(<MyWaitlistScreen />);
+    const line = (await screen.findByText(/Lottery PLO\/2026-27\/000002/)).closest('p')!;
+    expect(line).not.toHaveTextContent('rank 2');
+    expect(within(line).getByRole('link', { name: 'How was this decided?' })).toHaveAttribute(
+      'href',
+      '/resident/parking/draws/PLO-2026-27-000002',
+    );
+  });
+
   it('declines after a confirmation', async () => {
     signInAs(RES_PARKING_PERMS, PARKING_FEATURES);
     const api = mockApi({

@@ -89,6 +89,8 @@ export interface Slot {
   mapY?: number | null;
   status: SlotStatus;
   version: number;
+  /** An OFFERED waitlist entry holds the slot (BE README addition to 8.2). */
+  onOffer?: boolean;
   current: SlotCurrent | null;
 }
 
@@ -121,6 +123,8 @@ export interface SlotListQuery {
   locationNodeId?: number;
   isEvCharging?: boolean;
   allotted?: boolean;
+  /** BE README: no holder today or later and not on an open offer (the Offer and Run lottery pickers). */
+  offerable?: boolean;
   unitId?: number;
   q?: string;
 }

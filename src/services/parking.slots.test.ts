@@ -114,14 +114,17 @@ describe('service', () => {
     const r = await parkingSlotsService.slots({
       status: ['ACTIVE', 'OUT_OF_SERVICE'],
       allotted: false,
+      offerable: true,
       q: 'b',
       ...({ bogus: 1 } as object),
     });
     expect(r.items).toHaveLength(2);
+    expect(r.items.map(i => i.onOffer)).toEqual([false, false]);
     expect(r.total).toBe(2);
     const q = url(api.fn).searchParams;
     expect(q.get('status')).toBe('ACTIVE,OUT_OF_SERVICE');
     expect(q.get('allotted')).toBe('false');
+    expect(q.get('offerable')).toBe('true');
     expect(q.get('q')).toBe('b');
     expect(q.has('bogus')).toBe(false);
     expect(toQuery({ status: [], q: ' ' }, SLOT_LIST_KEYS)).toEqual({});

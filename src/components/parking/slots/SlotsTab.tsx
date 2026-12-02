@@ -298,6 +298,11 @@ export function SlotsTab(props: SlotsTabProps) {
                               </span>
                             )}
                           </span>
+                        ) : s.onOffer ? (
+                          <span className="inline-flex flex-wrap items-center gap-1">
+                            <span className="text-muted">Free</span>
+                            <Chip tone="info">On offer</Chip>
+                          </span>
                         ) : (
                           <span className="text-muted">Free</span>
                         )}

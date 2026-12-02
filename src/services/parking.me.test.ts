@@ -210,13 +210,14 @@ describe('parking FE-D calls', () => {
     expect(d.drawStatus).toBe('CONFIRMED');
   });
 
-  it('asks only free resident slots of the class', async () => {
+  it('asks only offerable resident slots of the class (no holder, not on offer)', async () => {
     const api = mockApi({ 'GET /parking/slots': ok([slot(501, 'B2-010')]) });
     const r = await parkingWaitlistService.freeSlots('FOUR_WHEELER');
     expect(r[0]).toMatchObject({ id: 501, slotCode: 'B2-010', locationLabel: 'Tower A / Basement 2' });
     const u = urlOf(api.fn);
-    for (const q of ['status=ACTIVE', 'slotUsage=RESIDENT', 'allotted=false', 'vehicleClass=FOUR_WHEELER'])
+    for (const q of ['status=ACTIVE', 'slotUsage=RESIDENT', 'offerable=true', 'vehicleClass=FOUR_WHEELER'])
       expect(u).toContain(q);
+    expect(u).not.toContain('allotted=');
   });
 
   it('adds and removes a vehicle; maps the write warnings', async () => {

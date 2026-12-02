@@ -75,14 +75,16 @@ export function PlaceSelect({
   );
 }
 
-/** "A-1203 · Owned · 1 Nov 2026 to open-ended", or "Free". */
+/** "A-1203 · Owned · 1 Nov 2026 to open-ended", "Free · on offer" (held by a waitlist offer) or "Free". */
 export const holderText = (s: Slot) =>
   s.current
     ? `${s.current.unitLabel} · ${TENURE_LABEL[s.current.tenure] ?? s.current.tenure} · ${rangeText(
         s.current.fromDate,
         s.current.toDate,
       )}`
-    : 'Free';
+    : s.onOffer
+      ? 'Free · on offer'
+      : 'Free';
 
 /** Finds an active slot by typing its code (`GET /parking/slots?q=`), then picking it from the matches. */
 export function SlotPicker({

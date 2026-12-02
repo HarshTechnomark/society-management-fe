@@ -84,6 +84,41 @@ describe('Admin parking Waitlist tab', () => {
     expect(screen.getByRole('button', { name: 'Run lottery' })).toBeEnabled();
   });
 
+  it('shows the rank only while the draw stands; a rejected draw is labelled and still opens', async () => {
+    signInAs(WAITLIST_PERMS, PARKING_FEATURES);
+    const items = [
+      waitlistItem({ drawRef: 'PLO/2026-27/000002', drawRank: 2, drawStatus: 'REJECTED' }),
+      waitlistItem({
+        id: 4102,
+        unitLabel: 'A-0101',
+        queuePosition: 2,
+        drawRef: 'PLO/2026-27/000003',
+        drawRank: 1,
+        drawStatus: 'PENDING',
+      }),
+    ];
+    const api = mockApi({
+      'GET /parking/waitlist': listReply(items),
+      'GET /parking/waitlist/draws': drawsReply(),
+      'GET /parking/waitlist/draws/PLO-2026-27-000002': ok(
+        draw({ drawRef: 'PLO/2026-27/000002', drawKey: 'PLO-2026-27-000002', drawStatus: 'REJECTED' }),
+      ),
+    });
+    const user = userEvent.setup();
+    renderTab();
+    expect(await screen.findByText('A-1203')).toBeInTheDocument();
+    const rejected = within(row('A-1203')).getByRole('button', {
+      name: 'PLO/2026-27/000002 (draw rejected)',
+    });
+    expect(within(row('A-1203')).queryByText(/Rank 2/)).not.toBeInTheDocument();
+    expect(
+      within(row('A-0101')).getByRole('button', { name: 'Rank 1 in PLO/2026-27/000003' }),
+    ).toBeInTheDocument();
+    await user.click(rejected);
+    expect(await screen.findByRole('dialog', { name: 'Lottery result' })).toBeInTheDocument();
+    expect(api.last('GET', '/parking/waitlist/draws/PLO-2026-27-000002')).toBeTruthy();
+  });
+
   it('shows the empty state', async () => {
     signInAs(WAITLIST_PERMS, PARKING_FEATURES);
     mockApi({

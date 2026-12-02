@@ -60,6 +60,20 @@ describe('Slots tab (11.1)', () => {
     expect(within(rows[2]!).getByText('Free')).toBeInTheDocument();
   });
 
+  it('marks a free slot held by a waitlist offer (onOffer)', async () => {
+    base({
+      'GET /parking/slots': {
+        ...ok([freeSlotRaw(), freeSlotRaw({ id: 99, slotCode: 'B1-099', onOffer: true })]),
+        extra: pageOf(2),
+      },
+    });
+    wrap();
+    const rows = within(await screen.findByRole('table')).getAllByRole('row');
+    expect(within(rows[1]!).queryByText('On offer')).toBeNull();
+    expect(within(rows[2]!).getByText('Free')).toBeInTheDocument();
+    expect(within(rows[2]!).getByText('On offer')).toBeInTheDocument();
+  });
+
   it('shows the empty state with Add and Bulk add', async () => {
     base({ 'GET /parking/slots': { ...ok([]), extra: pageOf(0) } });
     wrap();
