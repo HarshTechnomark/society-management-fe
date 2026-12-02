@@ -47,6 +47,31 @@ describe('MfaScreen', () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
+  it('stays usable when the result routes back to this page (MFA_REQUIRED) and verifies with the new challenge', async () => {
+    seed();
+    const api = mockApi({
+      'POST /auth/mfa/verify': [
+        ok({ status: 'MFA_REQUIRED', challengeToken: 'lc_tok2', methods: ['TOTP'], expiresAt: 'y' }),
+        ok({ status: 'SIGNED_IN', me: sampleMe() }),
+      ],
+    });
+    render(<MfaScreen />);
+    await userEvent.click(await screen.findByLabelText('Digit 1 of 6'));
+    await userEvent.keyboard('654321');
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/login/mfa'));
+    const verify = screen.getByRole('button', { name: 'Verify and continue' });
+    await waitFor(() => expect(screen.getByLabelText('Digit 1 of 6')).not.toBeDisabled());
+    expect(verify).toBeDisabled(); // the code was cleared
+    await userEvent.click(screen.getByLabelText('Digit 1 of 6'));
+    await userEvent.keyboard('112233');
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/admin'));
+    expect(api.last('POST', '/auth/mfa/verify')?.body).toEqual({
+      challengeToken: 'lc_tok2',
+      method: 'TOTP',
+      code: '112233',
+    });
+  });
+
   it('shows attempts left on a wrong code', async () => {
     seed();
     mockApi({ 'POST /auth/mfa/verify': err(401, 'TOTP_INVALID', [{ field: 'attemptsLeft', message: '1' }]) });
