@@ -497,6 +497,17 @@ describe('Booking drawer', () => {
     return { api, drawer };
   };
 
+  it('lists timeline entries of the same minute oldest first (browser test: out of order)', async () => {
+    const { drawer } = await open({
+      timeline: [
+        { at: '2026-11-20T05:00:50.000Z', label: 'Confirmed', byName: null, note: null },
+        { at: '2026-11-20T05:00:05.000Z', label: 'Booked', byName: 'Neha Shah', note: null },
+      ],
+    });
+    const items = within(within(drawer).getByRole('list', { name: 'Timeline' })).getAllByRole('listitem');
+    expect(items.map(i => i.querySelector('.font-semibold')?.textContent)).toEqual(['Booked', 'Confirmed']);
+  });
+
   it('shows the money block, approval, timeline and only the allowed actions', async () => {
     const { drawer } = await open({});
     const money = within(drawer).getByTestId('money-block');

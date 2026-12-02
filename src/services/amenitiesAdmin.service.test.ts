@@ -11,7 +11,7 @@ import {
 } from '@/test/amenitiesAdminFixtures';
 import { mockApi, ok, resetAll } from '@/test/helpers';
 import { amenitiesAdminService as svc } from './amenitiesAdmin.service';
-import { mapAmenity, mapBookingDetail, mapSummary } from './amenitiesAdminMappers';
+import { mapAmenity, mapBookingDetail, mapSummary, timelineInOrder } from './amenitiesAdminMappers';
 
 beforeEach(() => resetAll());
 
@@ -44,6 +44,28 @@ describe('amenitiesAdmin mappers', () => {
     expect(b.gstEstimatePaise).toBe(129600);
     expect(b.unit).toEqual({ id: 51, label: 'A-1203' });
     expect(b.damage).toBeNull();
+  });
+
+  it('orders the timeline by time, then by server order for the same instant (deterministic)', () => {
+    const b = mapBookingDetail(
+      bookingDetailRaw({
+        timeline: [
+          { at: '2026-11-20T05:00:40.000Z', label: 'Confirmed', byName: null, note: null },
+          { at: '2026-11-20T05:00:10.000Z', label: 'Booked', byName: 'Neha Shah', note: null },
+          { at: '2026-11-20T05:00:40.000Z', label: 'Checked in', byName: 'Guard', note: null },
+          { at: '2026-11-20T05:00:20.000Z', label: 'Paid', byName: 'Neha Shah', note: null },
+        ],
+      }),
+    );
+    expect(b.timeline.map(t => t.label)).toEqual(['Booked', 'Paid', 'Confirmed', 'Checked in']);
+    // same answer whatever the input order of equal times, and an unparsable time stays after its predecessor
+    expect(
+      timelineInOrder([
+        { at: '2026-11-20T05:01:00.000Z', n: 1 },
+        { at: '', n: 2 },
+        { at: '2026-11-20T05:00:00.000Z', n: 3 },
+      ]).map(x => x.n),
+    ).toEqual([3, 1, 2]);
   });
 
   it('maps cover photo links and damage photos, leaving out photos without a link', () => {

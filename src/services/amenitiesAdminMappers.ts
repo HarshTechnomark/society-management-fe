@@ -307,19 +307,37 @@ export function mapBookingDetail(raw: unknown): BookingDetail {
     deposit: dep ? { id: num(dep.id), status: str(dep.status), receivedPaise: num(dep.receivedPaise) } : null,
     approval: ap ? { status: str(ap.status), statusLabel: str(ap.statusLabel ?? ap.status) } : null,
     damage: mapDamage(b.damage),
-    timeline: arr(b.timeline).map(raw => {
-      const t = obj(raw);
-      return {
-        at: str(t.at ?? t.createdAt),
-        label: str(t.label ?? t.action ?? t.event),
-        byName: strOrNull(t.byName ?? t.actorName),
-        note: strOrNull(t.note ?? t.reason),
-      };
-    }),
+    timeline: timelineInOrder(
+      arr(b.timeline).map(raw => {
+        const t = obj(raw);
+        return {
+          at: str(t.at ?? t.createdAt),
+          label: str(t.label ?? t.action ?? t.event),
+          byName: strOrNull(t.byName ?? t.actorName),
+          note: strOrNull(t.note ?? t.reason),
+        };
+      }),
+    ),
     allowedActions: arr(b.allowedActions)
       .map(x => str(x))
       .filter((x): x is BookingAction => (ACTIONS as readonly string[]).includes(x)),
   };
+}
+
+/**
+ * Oldest first by time, then the server's order (audit id ascending) for the same instant: entries of the same minute look
+ * alike in the drawer, so their order must be deterministic.
+ */
+export function timelineInOrder<T extends { at: string }>(items: T[]): T[] {
+  let last = -Infinity; // an unparsable time takes the time of the entry before it (a total order: time, then index)
+  return items
+    .map((item, index) => {
+      const ms = Date.parse(item.at);
+      if (!Number.isNaN(ms)) last = ms;
+      return { item, index, ms: Number.isNaN(ms) ? last : ms };
+    })
+    .sort((a, b) => a.ms - b.ms || a.index - b.index)
+    .map(x => x.item);
 }
 
 export function mapCancelResult(raw: unknown): CancelResult {
