@@ -28,6 +28,10 @@ export const TONE_DOT: Record<NotificationItem['tone'], string> = {
 
 /** `/amenities/bookings/<id>` (module 18 templates and approval cards): the booking opened on its list screen. */
 const BOOKING_LINK = /^\/amenities\/bookings\/(\d+)\/?$/;
+/** Parking links (module 19): `/parking/<area>[/<id>]` opens that tab of the admin Parking page. */
+const PARKING_LINK = /^\/parking\/(allotments|vehicles|violations|waitlist)(\/|$)/;
+/** Resident parking links: `/me/parking` and `/me/parking/draws/<PLO-…>`. */
+const ME_PARKING_LINK = /^\/me\/parking(?:\/draws\/([A-Za-z0-9-]+))?\/?$/;
 
 /**
  * Deep links are app-relative (`/notices/12`, `/surveys/3`, `/emergency/9`, `/settings/notifications`); the admin app
@@ -41,6 +45,8 @@ export const adminLink = (deepLink: string | null): string | null => {
   if (m) return m[1] === 'emergency' ? '/admin/emergency' : `/admin/${m[1]}?open=${m[2]}`;
   const bk = BOOKING_LINK.exec(deepLink);
   if (bk) return `/admin/bookings?tab=list&booking=${bk[1]}`;
+  const pk = PARKING_LINK.exec(deepLink);
+  if (pk) return `/admin/parking?tab=${pk[1]}`;
   return deepLink === '/admin' || deepLink.startsWith('/admin/')
     ? deepLink
     : `/admin${deepLink.startsWith('/') ? '' : '/'}${deepLink}`;
@@ -54,6 +60,8 @@ export function residentLink(deepLink: string | null): string | null {
   if (m) return `/resident/${m[1]}/${m[2]}`;
   const bk = BOOKING_LINK.exec(deepLink);
   if (bk) return `/resident/bookings?booking=${bk[1]}`;
+  const mp = ME_PARKING_LINK.exec(deepLink);
+  if (mp) return mp[1] ? `/resident/parking/draws/${mp[1]}` : '/resident/parking';
   if (deepLink.startsWith('/emergency')) return '/resident/emergency-alert';
   if (deepLink === '/settings/notifications') return '/resident/notification-settings';
   return deepLink;
