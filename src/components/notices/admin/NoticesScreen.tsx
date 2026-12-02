@@ -1,6 +1,6 @@
 'use client';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { Page, PageHead } from '@/components/common/PageHead';
@@ -39,11 +39,15 @@ export function NoticesScreen({
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('');
   const [page, setPage] = useState(1);
-  const deep = Number(useSearchParams()?.get('open'));
+  const deepRaw = useSearchParams()?.get('open') ?? null;
+  const deep = Number(deepRaw);
   const [openId, setOpenId] = useState<number | null>(Number.isInteger(deep) && deep > 0 ? deep : null); // `?open=<id>` from a notification
-  useEffect(() => {
-    if (Number.isInteger(deep) && deep > 0) setOpenId(deep); // the bell can change the query on this same page
-  }, [deep]);
+  const [seenDeep, setSeenDeep] = useState(deepRaw);
+  if (deepRaw !== seenDeep) {
+    // the bell can change the query on this same page; adjust state during render instead of in an effect
+    setSeenDeep(deepRaw);
+    if (Number.isInteger(deep) && deep > 0) setOpenId(deep);
+  }
   const [composing, setComposing] = useState<{ id?: number } | null>(null);
   const [tick, setTick] = useState(0);
 

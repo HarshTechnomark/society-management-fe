@@ -71,12 +71,12 @@ export function ConfirmReason({
       }
     >
       <Input
-        label="Reason"
+        label={minLength > 0 ? 'Reason' : 'Reason (optional)'}
         value={reason}
         onChange={e => setReason(e.target.value)}
         onBlur={() => setTouched(true)}
         error={error}
-        required
+        required={minLength > 0}
       />
     </Modal>
   );

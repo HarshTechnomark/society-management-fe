@@ -1,6 +1,6 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -29,7 +29,7 @@ export function MfaScreen() {
 function MfaForm() {
   const router = useRouter();
   const { handle, suffix } = useSignInResult();
-  const [mfa] = useState(() => flow.get().mfa);
+  const [mfa, setMfa] = useState(() => flow.get().mfa);
   const [useRecovery, setUseRecovery] = useState(false);
   const [code, setCode] = useState('');
   const [recovery, setRecovery] = useState('');
@@ -38,6 +38,10 @@ function MfaForm() {
   const [shake, setShake] = useState(false);
   const [busy, setBusy] = useState(false);
   const lock = useLock();
+  // Single flight: the 6th digit auto-submits, so a Verify press in the same moment or after success must not spend the
+  // one-time challenge again (a second call gets CHALLENGE_INVALID and would drop the user back to sign-in).
+  const inFlight = useRef(false);
+  const done = useRef(false);
 
   useEffect(() => {
     if (!mfa) router.replace(`/login${suffix ? suffix + '&' : '?'}r=challenge`);
@@ -45,12 +49,20 @@ function MfaForm() {
   if (!mfa) return null;
 
   const submit = async (method: 'TOTP' | 'RECOVERY_CODE', value: string) => {
-    if (busy || lock.locked) return;
+    if (inFlight.current || done.current || lock.locked) return;
+    inFlight.current = true;
     setBusy(true);
     setError(null);
     setShake(false);
     try {
-      handle(await authService.mfaVerify(mfa.challengeToken, method, value));
+      const result = await authService.mfaVerify(mfa.challengeToken, method, value);
+      handle(result);
+      if (result.status === 'MFA_REQUIRED') {
+        // routed back to this page with a new challenge: the form stays mounted, so take the new challenge and stay usable
+        setMfa(flow.get().mfa);
+        setCode('');
+        setRecovery('');
+      } else done.current = true;
     } catch (e) {
       setCode('');
       if (e instanceof ApiError && e.code === 'CHALLENGE_INVALID') {
@@ -76,7 +88,8 @@ function MfaForm() {
         setShake(true);
       } else setError(authErrorMessage(e));
     } finally {
-      setBusy(false);
+      inFlight.current = false;
+      if (!done.current) setBusy(false);
     }
   };
 

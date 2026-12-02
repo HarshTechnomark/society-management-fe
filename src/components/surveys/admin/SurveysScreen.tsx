@@ -1,6 +1,6 @@
 'use client';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { Page, PageHead } from '@/components/common/PageHead';
@@ -42,11 +42,15 @@ export function SurveysScreen() {
   const [tick, setTick] = useState(0);
   const [editing, setEditing] = useState<{ id?: number } | null>(null);
   const [results, setResults] = useState<SurveyListItem | null>(null);
-  const deep = Number(useSearchParams()?.get('open'));
+  const deepRaw = useSearchParams()?.get('open') ?? null;
+  const deep = Number(deepRaw);
   const [deepId, setDeepId] = useState<number | null>(Number.isInteger(deep) && deep > 0 ? deep : null); // `?open=<id>`
-  useEffect(() => {
-    if (Number.isInteger(deep) && deep > 0) setDeepId(deep); // the bell can change the query on this same page
-  }, [deep]);
+  const [seenDeep, setSeenDeep] = useState(deepRaw);
+  if (deepRaw !== seenDeep) {
+    // the bell can change the query on this same page; adjust state during render instead of in an effect
+    setSeenDeep(deepRaw);
+    if (Number.isInteger(deep) && deep > 0) setDeepId(deep);
+  }
   const [cancelling, setCancelling] = useState<SurveyListItem | null>(null);
   const [deleting, setDeleting] = useState<SurveyListItem | null>(null);
   const [reason, setReason] = useState('');

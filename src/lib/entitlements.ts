@@ -78,6 +78,15 @@ export function useFeatureState(key: string): boolean {
   );
 }
 
+/** True when the plan includes `key` or keeps it read-only after a downgrade (lists and exports still work). */
+export function useReadableFeature(key: string): boolean {
+  return useSyncExternalStore(
+    subscribeBoth,
+    () => hasFeature(key) || !!entitlementsStore.get()?.readOnlyFeatures.includes(key),
+    () => false,
+  );
+}
+
 export function useFlag(key: string): boolean {
   return useSyncExternalStore(
     entitlementsStore.subscribe,
