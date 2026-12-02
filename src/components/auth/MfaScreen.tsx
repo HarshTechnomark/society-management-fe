@@ -29,7 +29,7 @@ export function MfaScreen() {
 function MfaForm() {
   const router = useRouter();
   const { handle, suffix } = useSignInResult();
-  const [mfa] = useState(() => flow.get().mfa);
+  const [mfa, setMfa] = useState(() => flow.get().mfa);
   const [useRecovery, setUseRecovery] = useState(false);
   const [code, setCode] = useState('');
   const [recovery, setRecovery] = useState('');
@@ -56,8 +56,13 @@ function MfaForm() {
     setShake(false);
     try {
       const result = await authService.mfaVerify(mfa.challengeToken, method, value);
-      done.current = true;
       handle(result);
+      if (result.status === 'MFA_REQUIRED') {
+        // routed back to this page with a new challenge: the form stays mounted, so take the new challenge and stay usable
+        setMfa(flow.get().mfa);
+        setCode('');
+        setRecovery('');
+      } else done.current = true;
     } catch (e) {
       setCode('');
       if (e instanceof ApiError && e.code === 'CHALLENGE_INVALID') {
