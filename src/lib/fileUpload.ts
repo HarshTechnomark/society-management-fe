@@ -19,7 +19,10 @@ export type FilePurpose =
   | 'NOTICE_ATTACHMENT'
   | 'SECURITY_EVIDENCE'
   | 'AMENITY_PHOTO'
-  | 'BOOKING_DAMAGE_PHOTO';
+  | 'BOOKING_DAMAGE_PHOTO'
+  // module 19: RC / insurance / PUC of a vehicle, parking records
+  | 'VEHICLE_DOCUMENT'
+  | 'PARKING_RECORD';
 
 export interface FileUploader {
   upload(file: File, purpose: FilePurpose, opts?: UploadOptions): Promise<{ fileId: number }>;

@@ -39,6 +39,7 @@ const HD = PERMISSIONS.helpdesk;
 const CM = PERMISSIONS.communication;
 const SEC = PERMISSIONS.security;
 const AM = PERMISSIONS.amenities;
+const PK = PERMISSIONS.parking;
 
 /** Links to the admin pages that exist today (modules 02, 03, 05, 07 to 14). */
 export const ADMIN_NAV: NavGroup[] = [
@@ -164,6 +165,18 @@ export const ADMIN_NAV: NavGroup[] = [
         href: '/admin/security',
         label: 'Security',
         keys: [SEC.guards.view, SEC.incidents.view, SEC.accessCards.view],
+      },
+    ],
+  },
+  {
+    // Spec 19 section 11: "Parking" (icon `car`) between Visitors and Reports; this nav has no icons.
+    title: 'Parking',
+    items: [
+      {
+        href: '/admin/parking',
+        label: 'Parking',
+        keys: [PK.slots.view, PK.vehicles.view, PK.violations.view],
+        feature: 'parking.parking_structure',
       },
     ],
   },
