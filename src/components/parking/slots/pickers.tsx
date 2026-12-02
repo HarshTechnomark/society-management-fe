@@ -139,6 +139,11 @@ export function SlotPicker({
             Change slot
           </button>
         </span>
+        {error && (
+          <p role="alert" className="text-[12.5px] font-medium text-bad">
+            {error}
+          </p>
+        )}
       </div>
     );
   return (

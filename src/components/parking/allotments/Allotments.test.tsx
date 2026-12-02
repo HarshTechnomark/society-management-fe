@@ -151,6 +151,21 @@ describe('Allotments tab (11.1)', () => {
     expect(within(panel).queryByRole('option', { name: /Rented/ })).toBeNull();
   });
 
+  it('shows why a chosen guest slot cannot be allotted', async () => {
+    const api = mockApi({
+      'GET /parking/allotments': LIST,
+      'GET /units': ok([{ id: 102, label: 'A-1204', status: 'ACTIVE' }]),
+    });
+    wrap({ allotSlot: mapSlot(freeSlotRaw({ slotCode: 'G-02', slotUsage: 'GUEST' })) });
+    const panel = await screen.findByRole('dialog', { name: 'Allot a slot' });
+    await pickFlat(panel, 'A-1204');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Allot' }));
+    expect(
+      await within(panel).findByText('Guest and reserved slots cannot be allotted to a flat.'),
+    ).toBeInTheDocument();
+    expect(api.last('POST', '/parking/allotments')).toBeUndefined();
+  });
+
   it('ends an allotment with a reason and date', async () => {
     const api = mockApi({
       'GET /parking/allotments': LIST,
