@@ -28,6 +28,7 @@ import {
   serverFieldKey,
 } from './amenityForm';
 import { blackoutBody, blackoutErrors } from './BlackoutsPanel';
+import { rateText } from './format';
 
 vi.mock('next/navigation', () => navigationMock());
 beforeEach(() => resetAll());
@@ -36,6 +37,13 @@ const wrap = (ui: React.ReactNode) => render(<ToastProvider>{ui}</ToastProvider>
 const LOCATIONS = ok([{ id: 7, nodeType: 'AREA', name: 'Clubhouse', status: 'ACTIVE', children: [] }]);
 
 describe('amenity form (pure)', () => {
+  it('words the card price: free at a ₹0 member rate, per booking for one-price free duration', () => {
+    expect(rateText('PER_HOUR', 150000, 'FREE_DURATION')).toBe('₹1,500/hour');
+    expect(rateText('PER_SLOT', 150000, 'FREE_DURATION')).toBe('₹1,500/booking');
+    expect(rateText('PER_SLOT', 120000, 'NIGHTLY')).toBe('₹1,200/night');
+    expect(rateText('PER_SLOT', 10000, 'FIXED_SLOTS')).toBe('₹100/slot');
+    expect(rateText('PER_SLOT', 0, 'FIXED_SLOTS')).toBe('Free');
+  });
   it('round-trips an amenity into the 8.2 and 8.3 bodies', () => {
     const f = formFromAmenity(mapAmenity(amenityRaw()));
     const c = catalogueBody(f);

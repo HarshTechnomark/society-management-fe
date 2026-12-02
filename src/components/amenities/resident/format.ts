@@ -64,15 +64,17 @@ const NOT_ELIGIBLE: Record<string, string> = {
 export const notEligibleText = (r: string | null) =>
   (r && NOT_ELIGIBLE[r]) || r || 'You cannot book this amenity.';
 
-/** "₹1,500/hour", "₹4,000/slot", "₹2,500/night" or "Free" (my rate). */
+/** "₹1,500/hour", "₹4,000/slot", "₹1,500/booking" (free duration, one price), "₹2,500/night" or "Free" (my rate). */
 export function rateText(a: Pick<MyAmenity, 'myRatePaise' | 'slotModel' | 'pricingModel'>): string {
   if (a.myRatePaise <= 0 || a.pricingModel === 'FREE') return 'Free';
   const per =
     a.slotModel === 'NIGHTLY'
       ? 'night'
-      : a.pricingModel === 'PER_HOUR' || a.slotModel === 'FREE_DURATION'
+      : a.pricingModel === 'PER_HOUR'
         ? 'hour'
-        : 'slot';
+        : a.slotModel === 'FREE_DURATION'
+          ? 'booking'
+          : 'slot';
   return `${inr(a.myRatePaise)}/${per}`;
 }
 

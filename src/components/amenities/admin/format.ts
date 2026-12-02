@@ -138,11 +138,12 @@ export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 /** Monday first, as the editor lists the days. */
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
-/** "₹1,500/hour", "₹100/slot", "Free" (spec 11.1 card). */
+/** "₹1,500/hour", "₹100/slot", "₹1,500/booking" (free duration, one price), "Free" (spec 11.1 card; a ₹0 member rate is free). */
 export function rateText(model: PricingModel, ratePaise: number, slotModel?: SlotModel): string {
-  if (model === 'FREE') return 'Free';
+  if (model === 'FREE' || ratePaise <= 0) return 'Free';
   if (model === 'PER_HOUR') return `${inr(ratePaise)}/hour`;
-  return `${inr(ratePaise)}/${slotModel === 'NIGHTLY' ? 'night' : 'slot'}`;
+  const per = slotModel === 'NIGHTLY' ? 'night' : slotModel === 'FREE_DURATION' ? 'booking' : 'slot';
+  return `${inr(ratePaise)}/${per}`;
 }
 
 /** `'50.0000'` → `50 %`. */

@@ -162,6 +162,9 @@ describe('format and pure helpers', () => {
     expect(rateText({ myRatePaise: 150000, slotModel: 'FREE_DURATION', pricingModel: 'PER_HOUR' })).toBe(
       '₹1,500/hour',
     );
+    expect(rateText({ myRatePaise: 150000, slotModel: 'FREE_DURATION', pricingModel: 'PER_SLOT' })).toBe(
+      '₹1,500/booking',
+    );
     expect(rateText({ myRatePaise: 0, slotModel: 'FIXED_SLOTS', pricingModel: 'FREE' })).toBe('Free');
     expect(statusChip({ status: 'HELD', holdReason: 'OFFER' })[0]).toBe('Slot offered');
   });
@@ -965,6 +968,11 @@ describe('My bookings (11.5)', () => {
     })!;
     expect(settledForfeit.lines.map(l => l.label)).toContain('Settled');
     expect(settledForfeit.lines.map(l => l.label)).not.toContain('Refund raised');
+    // A booking still waiting for approval has its deposit set but not asked for yet (deposit status NONE).
+    expect(depositSettlement({ ...base, depositStatus: 'NONE', damage: null })!.chip).toEqual([
+      'Deposit not collected yet',
+      'neutral',
+    ]);
     expect(depositSettlement(base, 'ADMIN')!.lines).toContainEqual({
       label: 'Billed to the flat',
       value: '₹2,000',
