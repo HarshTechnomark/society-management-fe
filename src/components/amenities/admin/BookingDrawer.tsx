@@ -313,7 +313,9 @@ function Money({ b }: { b: BookingDetail }) {
           <KV label="Deposit">
             {inr(b.depositPaise)}{' '}
             <Chip tone={DEPOSIT_TONE[b.depositStatus] ?? 'neutral'}>
-              {DEPOSIT_LABEL[b.depositStatus] ?? b.depositStatus}
+              {b.depositStatus === 'NONE'
+                ? 'Not collected yet'
+                : (DEPOSIT_LABEL[b.depositStatus] ?? b.depositStatus)}
             </Chip>
             {b.deposit && b.deposit.receivedPaise > 0 ? ` · received ${inr(b.deposit.receivedPaise)}` : ''}
           </KV>

@@ -62,9 +62,11 @@ export function depositSettlement(
   const chip: [string, Tone] =
     d.depositPaise <= 0
       ? ['No deposit', 'neutral']
-      : d.depositStatus === 'HELD' && damage?.status === 'PROPOSED'
-        ? ['Deposit held: damage under review', 'warn']
-        : (DEPOSIT_CHIP[d.depositStatus] ?? [d.depositStatus, 'neutral']);
+      : d.depositStatus === 'NONE'
+        ? ['Deposit not collected yet', 'neutral']
+        : d.depositStatus === 'HELD' && damage?.status === 'PROPOSED'
+          ? ['Deposit held: damage under review', 'warn']
+          : (DEPOSIT_CHIP[d.depositStatus] ?? [d.depositStatus, 'neutral']);
   const lines: Settlement['lines'] = [];
   if (d.depositPaise > 0) lines.push({ label: 'Deposit', value: inr(d.depositPaise) });
   if (damage?.status === 'PROPOSED')
