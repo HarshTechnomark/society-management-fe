@@ -25,6 +25,21 @@ import { paiseToText, plainPayError, rupeesToPaise } from './format';
 
 const key = (p: Payable) => `${p.type}-${p.id}`;
 
+/**
+ * What the pay list says about AutoPay for the tabs. While the flats load there is no unit yet (`payables-0` answers null at once):
+ * that is 'pending', not "unknown", else the tabs asked `GET /me/autopay-mandates` on every load and got 422 AUTOPAY_NOT_AVAILABLE.
+ * No flat to pay for: no AutoPay. Only a failed pay list falls back to asking the mandates route.
+ */
+export function autopayKnown(
+  duesLoading: boolean,
+  unitId: number,
+  pay: { data: Payables | null; loading: boolean },
+): boolean | null | 'pending' | undefined {
+  if (pay.data) return pay.data.autopayAvailable;
+  if (duesLoading || pay.loading) return 'pending';
+  return unitId ? undefined : false;
+}
+
 /** Pay tab (spec 11.3): tick what to pay, edit amounts, one "Pay ₹…" button. */
 export function PayScreen() {
   return (
@@ -49,7 +64,7 @@ function Inner() {
   return (
     <Page>
       <PageHead title="Pay" sub="Choose what to pay for your flat." />
-      <PayTabs autopayKnown={pay.data ? pay.data.autopayAvailable : pay.loading ? 'pending' : undefined} />
+      <PayTabs autopayKnown={autopayKnown(dues.loading, unitId, pay)} />
       {dues.error != null ? (
         <Card>
           <ErrorState

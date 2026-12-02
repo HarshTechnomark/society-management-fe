@@ -26,6 +26,9 @@ export const TONE_DOT: Record<NotificationItem['tone'], string> = {
   bad: 'bg-bad',
 };
 
+/** `/amenities/bookings/<id>` (module 18 templates and approval cards): the booking opened on its list screen. */
+const BOOKING_LINK = /^\/amenities\/bookings\/(\d+)\/?$/;
+
 /**
  * Deep links are app-relative (`/notices/12`, `/surveys/3`, `/emergency/9`, `/settings/notifications`); the admin app
  * lives under `/admin` and the resident app under `/resident`. A notice or survey link opens the list with that item's
@@ -36,6 +39,8 @@ export const adminLink = (deepLink: string | null): string | null => {
   if (/^https?:\/\//i.test(deepLink)) return null;
   const m = /^\/(notices|surveys|emergency)\/(\d+)\/?$/.exec(deepLink);
   if (m) return m[1] === 'emergency' ? '/admin/emergency' : `/admin/${m[1]}?open=${m[2]}`;
+  const bk = BOOKING_LINK.exec(deepLink);
+  if (bk) return `/admin/bookings?tab=list&booking=${bk[1]}`;
   return deepLink === '/admin' || deepLink.startsWith('/admin/')
     ? deepLink
     : `/admin${deepLink.startsWith('/') ? '' : '/'}${deepLink}`;
@@ -47,6 +52,8 @@ export function residentLink(deepLink: string | null): string | null {
   if (deepLink.startsWith('/resident/')) return deepLink;
   const m = /^\/(notices|surveys)\/(\d+)/.exec(deepLink);
   if (m) return `/resident/${m[1]}/${m[2]}`;
+  const bk = BOOKING_LINK.exec(deepLink);
+  if (bk) return `/resident/bookings?booking=${bk[1]}`;
   if (deepLink.startsWith('/emergency')) return '/resident/emergency-alert';
   if (deepLink === '/settings/notifications') return '/resident/notification-settings';
   return deepLink;

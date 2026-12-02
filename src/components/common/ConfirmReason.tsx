@@ -13,6 +13,8 @@ interface Props {
   minLength?: number;
   /** Keep the confirm button disabled until the reason has `minLength` characters. Off by default. */
   disableUntilValid?: boolean;
+  /** The server's maximum length; when given the field stops there, shows the limit and checks it. Off by default. */
+  maxLength?: number;
   onCancel: () => void;
   onConfirm: (reason: string) => Promise<void> | void;
 }
@@ -26,6 +28,7 @@ export function ConfirmReason({
   variant = 'danger',
   minLength = 5,
   disableUntilValid = false,
+  maxLength,
   onCancel,
   onConfirm,
 }: Props) {
@@ -33,11 +36,19 @@ export function ConfirmReason({
   const [busy, setBusy] = useState(false);
   const [touched, setTouched] = useState(false);
   const trimmed = reason.trim();
-  const error = touched && trimmed.length < minLength ? `Enter at least ${minLength} characters.` : null;
+  const tooLong = maxLength !== undefined && trimmed.length > maxLength;
+  const invalid = trimmed.length < minLength || tooLong;
+  const error = !touched
+    ? null
+    : trimmed.length < minLength
+      ? `Enter at least ${minLength} characters.`
+      : tooLong
+        ? `Use at most ${maxLength} characters.`
+        : null;
 
   const submit = async () => {
     setTouched(true);
-    if (trimmed.length < minLength) return;
+    if (invalid) return;
     setBusy(true);
     try {
       await onConfirm(trimmed);
@@ -59,12 +70,7 @@ export function ConfirmReason({
           <Button variant="ghost" onClick={onCancel}>
             Cancel
           </Button>
-          <Button
-            variant={variant}
-            loading={busy}
-            disabled={disableUntilValid && trimmed.length < minLength}
-            onClick={submit}
-          >
+          <Button variant={variant} loading={busy} disabled={disableUntilValid && invalid} onClick={submit}>
             {confirmLabel}
           </Button>
         </>
@@ -76,6 +82,15 @@ export function ConfirmReason({
         onChange={e => setReason(e.target.value)}
         onBlur={() => setTouched(true)}
         error={error}
+        {...(maxLength !== undefined
+          ? {
+              maxLength,
+              hint:
+                minLength > 0
+                  ? `${minLength} to ${maxLength} characters (${trimmed.length}/${maxLength}).`
+                  : `Up to ${maxLength} characters (${trimmed.length}/${maxLength}).`,
+            }
+          : {})}
         required={minLength > 0}
       />
     </Modal>

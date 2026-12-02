@@ -455,6 +455,13 @@ describe('Notification helpers', () => {
     expect(linkFor('PLATFORM', 'https://elsewhere.in')).toBeNull();
     expect(linkFor('RESIDENT', 'https://elsewhere.in')).toBeNull();
   });
+  it('opens a module 18 booking link on the bookings screens', () => {
+    expect(adminLink('/amenities/bookings/9001')).toBe('/admin/bookings?tab=list&booking=9001');
+    expect(residentLink('/amenities/bookings/9001')).toBe('/resident/bookings?booking=9001');
+    expect(linkFor('ADMIN', '/amenities/bookings/7/')).toBe('/admin/bookings?tab=list&booking=7');
+    expect(linkFor('RESIDENT', '/amenities/bookings/7')).toBe('/resident/bookings?booking=7');
+    expect(residentLink('/amenities/bookings/abc')).toBe('/amenities/bookings/abc');
+  });
   it('puts deep links under /admin once', () => {
     expect(adminLink('/approvals/77')).toBe('/admin/approvals/77');
     expect(adminLink('/admin/issues/4')).toBe('/admin/issues/4');

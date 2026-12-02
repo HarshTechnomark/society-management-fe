@@ -214,6 +214,25 @@ describe('Detail and decisions', () => {
     expect(within(d).getByTestId('approval-step')).toHaveTextContent('approved by Sanjay Patil');
     expect(within(d).getByTestId('approval-timeline')).toHaveTextContent('Matches contract');
   });
+  it('resolves the item link inside the admin app (a booking opens on the bookings screen)', async () => {
+    await open(
+      detailRaw({
+        type: 'BOOKING',
+        description: { facts: [], link: '/amenities/bookings/9001' },
+      }),
+    );
+    expect(screen.getByRole('link', { name: 'Open the item' })).toHaveAttribute(
+      'href',
+      '/admin/bookings?tab=list&booking=9001',
+    );
+  });
+  it('keeps an item link already under /admin', async () => {
+    await open();
+    expect(screen.getByRole('link', { name: 'Open the item' })).toHaveAttribute(
+      'href',
+      '/admin/money/expenses/77',
+    );
+  });
   it('approves with an optional comment and the current version', async () => {
     const api = await open(detailRaw(), {
       'POST /approvals/5012/approve': ok({ id: 5012, status: 'APPROVED', stepCompleted: true, version: 4 }),

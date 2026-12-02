@@ -6,7 +6,8 @@ import { err, mockApi, navigationMock, ok, resetAll, router, search } from '@/te
 import { PAY_PERMS, duesRaw, fakeOrderRaw, payablesRaw } from '@/test/paymentsResidentFixtures';
 import { signInAs } from '@/test/residentsHelpers';
 import { ToastProvider } from '@/components/ui/Toast';
-import { PayScreen } from './PayScreen';
+import { billingResidentService } from '@/services/billingResident.service';
+import { PayScreen, autopayKnown } from './PayScreen';
 
 vi.mock('next/navigation', () => navigationMock());
 
@@ -37,6 +38,33 @@ describe('AutoPay availability', () => {
     const api = show(base({}, { ...payablesRaw(), autopayAvailable: false } as never));
     await screen.findAllByTestId('pay-row');
     expect(api.last('GET', '/me/autopay-mandates')).toBeUndefined();
+  });
+
+  it('does not ask the mandates route while the flats are still loading (browser test: 422 on every Pay load)', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>(r => (release = r));
+    const real = billingResidentService.dues;
+    const dues = vi.spyOn(billingResidentService, 'dues').mockImplementation(async () => {
+      await gate;
+      return real();
+    });
+    const api = show(base({}, { ...payablesRaw(), autopayAvailable: false } as never));
+    await new Promise(r => setTimeout(r, 50)); // `payables-0` has answered null by now
+    expect(api.last('GET', '/me/autopay-mandates')).toBeUndefined();
+    release();
+    await screen.findAllByTestId('pay-row');
+    expect(api.last('GET', '/me/autopay-mandates')).toBeUndefined();
+    expect(screen.queryByRole('link', { name: 'AutoPay' })).toBeNull();
+    dues.mockRestore();
+  });
+
+  it('autopayKnown: pending while loading, the pay list answer, no flat = no AutoPay, a failed list asks the route', () => {
+    const none = { data: null, loading: false };
+    expect(autopayKnown(true, 0, none)).toBe('pending');
+    expect(autopayKnown(false, 7, { data: null, loading: true })).toBe('pending');
+    expect(autopayKnown(false, 7, { data: { autopayAvailable: true } as never, loading: false })).toBe(true);
+    expect(autopayKnown(false, 0, none)).toBe(false);
+    expect(autopayKnown(false, 7, none)).toBeUndefined();
   });
 });
 

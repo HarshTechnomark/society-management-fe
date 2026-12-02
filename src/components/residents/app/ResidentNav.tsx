@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, type ReactNode } from 'react';
+import { AMENITY_FEATURE } from '@/components/amenities/resident/AmenityPlanGate';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { SwitchAppButton } from '@/components/auth/SwitchAppButton';
 import { Button } from '@/components/ui/Button';
@@ -9,6 +10,7 @@ import { cx } from '@/components/ui/cx';
 import { PERMISSIONS, type PermissionKey } from '@/constants/permissions';
 import { hasPermission } from '@/hooks/usePermission';
 import { signOut, useMe } from '@/lib/auth';
+import { entitlementsStore, useEntitlements } from '@/lib/entitlements';
 import type { Me } from '@/types/auth';
 
 const RES = PERMISSIONS.resident;
@@ -17,7 +19,12 @@ interface Item {
   label: string;
   /** Any one of these keys shows the link; empty means everyone. */
   keys: PermissionKey[];
+  /** Plan entitlement the link needs (in the plan, or kept read-only after a downgrade). */
+  feature?: string;
 }
+
+/** Amenities need a Standard plan (spec 18 section 2.2); read-only after a downgrade still lists bookings. */
+const AMENITIES = AMENITY_FEATURE;
 
 /** Links to the module 09 resident screens (phone-first: a row that scrolls sideways). */
 export const RESIDENT_NAV: Item[] = [
@@ -30,6 +37,8 @@ export const RESIDENT_NAV: Item[] = [
   { href: '/resident/confirm', label: 'Confirm requests', keys: [RES.household.view] },
   { href: '/resident/tenant', label: 'My tenant', keys: [RES.household.view] },
   { href: '/resident/requests', label: 'Requests', keys: [RES.requests.view] },
+  { href: '/resident/amenities', label: 'Amenities', keys: [RES.amenities.view], feature: AMENITIES },
+  { href: '/resident/bookings', label: 'My bookings', keys: [RES.amenities.view], feature: AMENITIES },
   { href: '/resident/notices', label: 'Notices', keys: [PERMISSIONS.resident.notices.view] },
   { href: '/resident/inbox', label: 'Inbox', keys: [RES.home.view] },
   { href: '/resident/notification-settings', label: 'Notification settings', keys: [RES.home.view] },
@@ -43,13 +52,25 @@ export const RESIDENT_NAV: Item[] = [
   { href: '/resident/documents', label: 'My documents', keys: [RES.home.view] },
 ];
 
+/** Plan check like `useReadableFeature`: the loaded entitlements, else `features` of `/auth/me`. */
+function readable(me: Me, key: string): boolean {
+  const e = entitlementsStore.get();
+  if (e) return e.features.includes(key) || e.readOnlyFeatures.includes(key);
+  return me.features.includes(key);
+}
+
 export function visibleResidentNav(me: Me | null): Item[] {
-  return RESIDENT_NAV.filter(i => i.keys.length === 0 || (!!me && i.keys.some(k => hasPermission(me, k))));
+  return RESIDENT_NAV.filter(
+    i =>
+      (i.keys.length === 0 || (!!me && i.keys.some(k => hasPermission(me, k)))) &&
+      (!i.feature || (!!me && readable(me, i.feature))),
+  );
 }
 
 /** The resident frame: name, "Open <other app>" (single sign-in address) and Sign out, above the section links. */
 export function ResidentNav({ children }: { children: ReactNode }) {
   const { me } = useMe();
+  useEntitlements(); // the menu follows the plan
   const path = usePathname() ?? '';
   const items = visibleResidentNav(me);
   const listRef = useRef<HTMLUListElement>(null);
