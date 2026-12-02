@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import type { ActiveEmergency } from '@/types/communication';
 import { typeLabel } from '../format';
@@ -45,18 +45,18 @@ export function EmergencyTakeover() {
   const { list, reload } = useActiveEmergency('me', !onAlertPage);
   const [closed, setClosed] = useState<string[]>([]);
   const [replied, setReplied] = useState<number[]>([]);
-  const shown = useRef(new Set<string>()); // an alert on screen stays until closed, even once it is answered
+  const [shown, setShown] = useState<ReadonlySet<string>>(() => new Set()); // an alert on screen stays until closed, even once it is answered
   if (onAlertPage) return null;
   const ordered = takeoverOrder(list);
   const done = (a: ActiveEmergency) =>
     closed.includes(keyOf(a)) ||
     seen(a) ||
-    (!shown.current.has(keyOf(a)) &&
+    (!shown.has(keyOf(a)) &&
       a.collectResponses &&
       a.myUnits.length > 0 &&
       a.myUnits.every(u => u.response !== null));
   const next = ordered.find(a => !done(a));
-  if (next) shown.current.add(keyOf(next));
+  if (next && !shown.has(keyOf(next))) setShown(prev => new Set(prev).add(keyOf(next)));
   if (!next) {
     if (ordered.length === 0) return null;
     return (
