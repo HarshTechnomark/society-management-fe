@@ -11,6 +11,7 @@ import { Chip } from '@/components/ui/Chip';
 import { Pager } from '@/components/visitors/common';
 import { PERMISSIONS } from '@/constants/permissions';
 import { useFeature } from '@/hooks/useFeature';
+import { AMENITY_FEATURE } from '@/components/amenities/resident/AmenityPlanGate';
 import { useLoad } from '@/hooks/useLoad';
 import { usePermission } from '@/hooks/usePermission';
 import { amenitiesAdminService } from '@/services/amenitiesAdmin.service';
@@ -74,9 +75,11 @@ export function AmenityCard({ a, onOpen }: { a: AmenityListItem; onOpen: () => v
 /** Admin › Amenities (spec 11.1): card grid, filter chips, Add amenity, editor drawer. */
 export function AmenitiesScreen() {
   const P = PERMISSIONS.amenities.amenities;
-  const canCreate = usePermission(P.create);
-  const canEdit = usePermission(P.edit);
-  const canDelete = usePermission(P.delete);
+  // spec 2.2: writes need the plan key; a downgraded society keeps lists and details read-only, so actions hide
+  const inPlan = useFeature(AMENITY_FEATURE);
+  const canCreate = usePermission(P.create) && inPlan;
+  const canEdit = usePermission(P.edit) && inPlan;
+  const canDelete = usePermission(P.delete) && inPlan;
   const blackoutsOn = useFeature('amenities.blackout_maintenance');
   const [status, setStatus] = useState<AmenityStatus>('ACTIVE');
   const [page, setPage] = useState(1);

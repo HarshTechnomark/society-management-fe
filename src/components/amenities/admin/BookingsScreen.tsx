@@ -10,6 +10,7 @@ import { useFeature } from '@/hooks/useFeature';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import { usePermission } from '@/hooks/usePermission';
 import { AdminBookingDialog } from './AdminBookingDialog';
+import { AMENITY_FEATURE } from '@/components/amenities/resident/AmenityPlanGate';
 import { BookingCalendar } from './BookingCalendar';
 import { BookingDrawer } from './BookingDrawer';
 import { BookingsListTab } from './BookingsListTab';
@@ -25,7 +26,9 @@ const TABS: { key: TabKey; label: string }[] = [
 /** Admin › Bookings (spec 11.3): calendar, list, detail drawer and summary. */
 export function BookingsScreen({ initialDate }: { initialDate?: string }) {
   const B = PERMISSIONS.amenities.bookings;
-  const canCreate = usePermission(B.create);
+  // spec 2.2: no New booking without the plan key (read-only after a downgrade: calendar, list and details still work)
+  const inPlan = useFeature(AMENITY_FEATURE);
+  const canCreate = usePermission(B.create) && inPlan;
   const canExport = usePermission(B.export);
   const reportOn = useFeature('amenities.booking_revenue_report');
   const phone = useIsPhone();

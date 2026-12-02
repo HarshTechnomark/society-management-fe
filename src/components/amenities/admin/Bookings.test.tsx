@@ -16,6 +16,7 @@ import { detailRaw as approvalRaw } from '@/test/approvalsFixtures';
 import { err, mockApi, navigationMock, ok, resetAll, search } from '@/test/helpers';
 import { signInAs } from '@/test/residentsHelpers';
 import { ToastProvider } from '@/components/ui/Toast';
+import { entitlementsStore } from '@/lib/entitlements';
 import { adminBookingBody, adminBookingErrors, emptyAdminBooking } from './AdminBookingDialog';
 import { blackoutsOn, bookingsOn, mondayOf } from './BookingCalendar';
 import { damageErrors } from './BookingDrawer';
@@ -265,6 +266,37 @@ describe('Bookings calendar', () => {
       expect(u.pathname).toContain('/calendar');
       expect(u.searchParams.get('from')).toBe('2026-11-30');
     });
+  });
+
+  it('Starter plan: no New booking above the plan card, even with the create key (browser test)', async () => {
+    signInAs(BK_ALL, []);
+    mockApi({
+      'GET /amenities/calendar': err(402, 'FEATURE_NOT_IN_PLAN'),
+      'GET /amenities': err(402, 'FEATURE_NOT_IN_PLAN'),
+    });
+    wrap(<BookingsScreen initialDate={WEEK} />);
+    expect(
+      await screen.findByText(/not available in your plan|not part of your current plan/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New booking' })).not.toBeInTheDocument();
+  });
+
+  it('read-only after a downgrade (spec 2.2): the calendar shows, without New booking or empty-cell booking', async () => {
+    signInAs(BK_ALL, []);
+    entitlementsStore.set({
+      planCode: 'STARTER',
+      status: 'ACTIVE',
+      generation: 1,
+      features: [],
+      readOnlyFeatures: ['amenities.amenity_catalogue'],
+      flags: {},
+    });
+    mockApi(calRoutes());
+    wrap(<BookingsScreen initialDate={WEEK} />);
+    expect(await screen.findAllByTestId('cal-lane')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: /000123 A-1203 Confirmed/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New booking' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Book Clubhouse/ })).not.toBeInTheDocument();
   });
 
   it('shows the upgrade card on a 402 and the request id on other errors', async () => {

@@ -220,6 +220,31 @@ describe('Amenities list (11.1)', () => {
     wrap(<AmenitiesScreen />);
     expect(await screen.findByText(/Amenity booking is not/)).toBeInTheDocument();
   });
+
+  it('Starter plan: no Add amenity above the plan card, even with the create key (browser test)', async () => {
+    signInAs(AM_ALL, []);
+    mockApi({ 'GET /amenities': err(402, 'FEATURE_NOT_IN_PLAN') });
+    wrap(<AmenitiesScreen />);
+    expect(await screen.findByText(/Amenity booking is not/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add amenity' })).not.toBeInTheDocument();
+  });
+
+  it('read-only after a downgrade (spec 2.2): the cards still list and open, but there is no Add amenity', async () => {
+    signInAs(AM_ALL, []);
+    entitlementsStore.set({
+      planCode: 'STARTER',
+      status: 'ACTIVE',
+      generation: 1,
+      features: [],
+      readOnlyFeatures: ['amenities.amenity_catalogue'],
+      flags: {},
+    });
+    mockApi({ 'GET /amenities': ok([listItemRaw()], 'OK', pageOf(1)) });
+    wrap(<AmenitiesScreen />);
+    const list = await screen.findByRole('list', { name: 'Amenities' });
+    expect(within(list).getByText('Clubhouse hall')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add amenity' })).not.toBeInTheDocument();
+  });
 });
 
 describe('Amenity editor (11.2)', () => {
