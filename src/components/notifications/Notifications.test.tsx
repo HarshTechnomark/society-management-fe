@@ -462,6 +462,17 @@ describe('Notification helpers', () => {
     expect(linkFor('RESIDENT', '/amenities/bookings/7')).toBe('/resident/bookings?booking=7');
     expect(residentLink('/amenities/bookings/abc')).toBe('/amenities/bookings/abc');
   });
+  it('opens module 19 parking links on the parking screens', () => {
+    expect(adminLink('/parking/violations/2')).toBe('/admin/parking?tab=violations');
+    expect(adminLink('/parking/violations')).toBe('/admin/parking?tab=violations');
+    expect(adminLink('/parking/vehicles/99')).toBe('/admin/parking?tab=vehicles');
+    expect(adminLink('/parking/allotments/5')).toBe('/admin/parking?tab=allotments');
+    expect(adminLink('/parking/waitlist/draws/PLO-2026-27-000001')).toBe('/admin/parking?tab=waitlist');
+    expect(residentLink('/me/parking')).toBe('/resident/parking');
+    expect(residentLink('/me/parking/draws/PLO-2026-27-000001')).toBe(
+      '/resident/parking/draws/PLO-2026-27-000001',
+    );
+  });
   it('puts deep links under /admin once', () => {
     expect(adminLink('/approvals/77')).toBe('/admin/approvals/77');
     expect(adminLink('/admin/issues/4')).toBe('/admin/issues/4');

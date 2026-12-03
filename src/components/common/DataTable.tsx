@@ -123,7 +123,8 @@ export function DataTable<T>({
           {toolbar}
         </div>
       )}
-      <div className="overflow-x-auto" data-testid="table-scroll">
+      {/* `relative` keeps sr-only (absolute) labels inside the scroll box, so a wide table never widens the page. */}
+      <div className="relative overflow-x-auto" data-testid="table-scroll">
         <table
           className="w-full min-w-[640px] border-collapse text-left text-[14px]"
           aria-busy={loading || undefined}

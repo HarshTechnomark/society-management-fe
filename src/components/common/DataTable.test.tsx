@@ -92,6 +92,6 @@ describe('DataTable', () => {
 
   it('scrolls sideways inside its own wrapper', () => {
     render(<DataTable caption="P" columns={cols} rows={rows} rowKey={r => r.id} />);
-    expect(screen.getByTestId('table-scroll')).toHaveClass('overflow-x-auto');
+    expect(screen.getByTestId('table-scroll')).toHaveClass('relative', 'overflow-x-auto');
   });
 });
