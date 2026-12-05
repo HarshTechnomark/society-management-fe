@@ -72,6 +72,8 @@ export interface SettingItem {
   requiresReason: boolean;
   editVia: 'SETTINGS' | 'PROFILE' | 'MODULE17' | string;
   rules?: SettingRules;
+  /** Display label from the registry, when it gives one; otherwise the screen words the key. */
+  label?: string;
   description?: string;
   appliesFrom?: string;
 }

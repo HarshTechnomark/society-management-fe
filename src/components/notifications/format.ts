@@ -32,6 +32,8 @@ const BOOKING_LINK = /^\/amenities\/bookings\/(\d+)\/?$/;
 const PARKING_LINK = /^\/parking\/(allotments|vehicles|violations|waitlist)(\/|$)/;
 /** Resident parking links: `/me/parking` and `/me/parking/draws/<PLO-…>`. */
 const ME_PARKING_LINK = /^\/me\/parking(?:\/draws\/([A-Za-z0-9-]+))?\/?$/;
+/** Resident daily help links (module 20): `/me/daily-help` and `/me/daily-help/<linkId>`. */
+const ME_DAILY_HELP_LINK = /^\/me\/daily-help(?:\/(\d+))?\/?$/;
 
 /**
  * Deep links are app-relative (`/notices/12`, `/surveys/3`, `/emergency/9`, `/settings/notifications`); the admin app
@@ -62,6 +64,8 @@ export function residentLink(deepLink: string | null): string | null {
   if (bk) return `/resident/bookings?booking=${bk[1]}`;
   const mp = ME_PARKING_LINK.exec(deepLink);
   if (mp) return mp[1] ? `/resident/parking/draws/${mp[1]}` : '/resident/parking';
+  const dh = ME_DAILY_HELP_LINK.exec(deepLink);
+  if (dh) return dh[1] ? `/resident/daily-help/${dh[1]}` : '/resident/daily-help';
   if (deepLink.startsWith('/emergency')) return '/resident/emergency-alert';
   if (deepLink === '/settings/notifications') return '/resident/notification-settings';
   return deepLink;

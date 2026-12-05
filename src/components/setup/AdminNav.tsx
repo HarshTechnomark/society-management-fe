@@ -40,6 +40,7 @@ const CM = PERMISSIONS.communication;
 const SEC = PERMISSIONS.security;
 const AM = PERMISSIONS.amenities;
 const PK = PERMISSIONS.parking;
+const ST = PERMISSIONS.staff;
 
 /** Links to the admin pages that exist today (modules 02, 03, 05, 07 to 14). */
 export const ADMIN_NAV: NavGroup[] = [
@@ -177,6 +178,18 @@ export const ADMIN_NAV: NavGroup[] = [
         label: 'Parking',
         keys: [PK.slots.view, PK.vehicles.view, PK.violations.view],
         feature: 'parking.parking_structure',
+      },
+    ],
+  },
+  {
+    // Spec 20 section 11: "Staff" (icon `users`) for `staff.society_staff.view` or `staff.domestic_help.view`.
+    title: 'Staff',
+    items: [
+      {
+        href: '/admin/staff',
+        label: 'Staff',
+        keys: [ST.societyStaff.view, ST.domesticHelp.view, ST.attendance.view],
+        feature: 'staff.worker_master',
       },
     ],
   },

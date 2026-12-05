@@ -22,7 +22,9 @@ export type FilePurpose =
   | 'BOOKING_DAMAGE_PHOTO'
   // module 19: RC / insurance / PUC of a vehicle, parking records
   | 'VEHICLE_DOCUMENT'
-  | 'PARKING_RECORD';
+  | 'PARKING_RECORD'
+  // module 20: police verification and other staff / help documents (PRIVATE)
+  | 'STAFF_DOCUMENT';
 
 export interface FileUploader {
   upload(file: File, purpose: FilePurpose, opts?: UploadOptions): Promise<{ fileId: number }>;

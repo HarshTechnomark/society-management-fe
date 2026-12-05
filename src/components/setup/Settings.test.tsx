@@ -5,7 +5,7 @@ import { ToastProvider } from '@/components/ui/Toast';
 import { err, mockApi, navigationMock, ok, resetAll } from '@/test/helpers';
 import { setting } from '@/test/setupFixtures';
 import { signIn } from '@/test/setupHelpers';
-import { SettingsScreen, words } from './SettingsScreen';
+import { SettingsScreen, friendlyError, words } from './SettingsScreen';
 
 vi.mock('next/navigation', () => navigationMock());
 
@@ -161,6 +161,88 @@ describe('Settings (typed editor)', () => {
   it('shows the plan lock without property.society_settings', async () => {
     renderIt({}, undefined, []);
     expect(await screen.findByText('Not available in your plan')).toBeInTheDocument();
+  });
+});
+
+describe('Settings: staff keys (module 20)', () => {
+  beforeEach(resetAll);
+  const STAFF = [
+    setting('staff.absenceGraceMinutes', {
+      value: 45,
+      default: 45,
+      rules: { min: 10, max: 240 },
+      description: '',
+    }),
+    setting('staff.verificationReminderDays', {
+      type: 'JSON',
+      value: [30, 7, 0],
+      default: [30, 7, 0],
+      rules: { minItems: 1, maxItems: 3, min: 0, max: 90, unique: true, order: 'descending' },
+      description: 'Days before a verification expires on which reminders go out',
+    }),
+    setting('staff.reviewMinDays', {
+      label: 'Days before a review',
+      value: 30,
+      default: 30,
+      rules: { min: 0, max: 180 },
+    }),
+  ];
+  const renderStaff = (routes: Parameters<typeof mockApi>[0] = {}) => {
+    signIn();
+    const api = mockApi({ 'GET /society/settings': ok({ items: STAFF }), ...routes });
+    render(
+      <ToastProvider>
+        <SettingsScreen />
+      </ToastProvider>,
+    );
+    return api;
+  };
+
+  it('shows plain labels, a comma list for reminder days, and sends numbers', async () => {
+    const api = renderStaff({ 'PATCH /society/settings': ok({ items: [] }) });
+    expect(await screen.findByRole('spinbutton', { name: 'Mark absent after (minutes)' })).toHaveValue(45);
+    expect(screen.getByRole('spinbutton', { name: 'Days before a review' })).toBeInTheDocument();
+    const days = screen.getByRole('textbox', { name: 'Remind before a verification expires (days)' });
+    expect(days).toHaveValue('30, 7, 0');
+    await userEvent.clear(days);
+    await userEvent.type(days, '7, 30');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(
+      await screen.findByText(
+        'Enter up to 3 whole numbers from 0 to 90, separated by commas, no repeats, largest first.',
+        { selector: '[role="alert"], p, span' },
+      ),
+    ).toBeInTheDocument();
+    expect(api.last('PATCH', '/society/settings')).toBeFalsy();
+    await userEvent.clear(days);
+    await userEvent.type(days, '15, 3');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(api.last('PATCH', '/society/settings')).toBeTruthy());
+    expect((api.last('PATCH', '/society/settings')!.body as { changes: unknown[] }).changes).toEqual([
+      { key: 'staff.verificationReminderDays', value: [15, 3], version: 2 },
+    ]);
+  });
+
+  it('says the range in words, before saving and for raw API messages', async () => {
+    renderStaff({
+      'PATCH /society/settings': err(400, 'VALIDATION_FAILED', [
+        { field: 'staff.absenceGraceMinutes', message: 'Too big: expected number to be <=240' },
+      ]),
+    });
+    const grace = await screen.findByRole('spinbutton', { name: 'Mark absent after (minutes)' });
+    await userEvent.clear(grace);
+    await userEvent.type(grace, '5');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Enter a whole number from 10 to 240.')).toBeInTheDocument();
+    expect(friendlyError(STAFF[0], 'Too big: expected number to be <=240')).toBe(
+      'Enter a whole number from 10 to 240.',
+    );
+    expect(friendlyError(STAFF[0], 'Array must contain at most 3 element(s)')).toBe(
+      'Enter a whole number from 10 to 240.',
+    );
+    expect(friendlyError(STAFF[0], 'Invoice and receipt prefixes must be different.')).toBe(
+      'Invoice and receipt prefixes must be different.',
+    );
   });
 });
 

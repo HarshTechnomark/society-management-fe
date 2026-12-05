@@ -265,6 +265,9 @@ export function FileField({
   hint,
   camera,
   societyId,
+  accept = 'application/pdf,image/png,image/jpeg',
+  maxBytes,
+  onBusyChange,
 }: {
   label: string;
   purpose?: FilePurpose;
@@ -274,6 +277,12 @@ export function FileField({
   camera?: boolean;
   /** The society to store the file under, for a person who has not joined one yet. */
   societyId?: number;
+  /** The file types the picker offers (the purpose's allowed types). */
+  accept?: string;
+  /** Larger files are refused before upload with a plain message. */
+  maxBytes?: number;
+  /** Called with true when an upload starts and false when it ends, so the form can wait for it. */
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const id = useId();
   const [state, setState] = useState<{ name: string; busy: boolean; error: string | null } | null>(null);
@@ -286,7 +295,7 @@ export function FileField({
       <input
         id={id}
         type="file"
-        accept="application/pdf,image/png,image/jpeg"
+        accept={accept}
         capture={camera ? 'environment' : undefined}
         disabled={!available}
         onChange={async e => {
@@ -296,7 +305,28 @@ export function FileField({
             setState(null);
             return;
           }
+          const types = accept.split(',').map(t => t.trim());
+          if (f.type && !types.includes(f.type)) {
+            onChange(null);
+            setState({
+              name: f.name,
+              busy: false,
+              error: 'This file type is not allowed. Pick a PDF or an image.',
+            });
+            return;
+          }
+          if (maxBytes && f.size > maxBytes) {
+            onChange(null);
+            setState({
+              name: f.name,
+              busy: false,
+              error: `The file is too large. The limit is ${Math.round(maxBytes / (1024 * 1024))} MB.`,
+            });
+            return;
+          }
           setState({ name: f.name, busy: true, error: null });
+          onChange(null);
+          onBusyChange?.(true);
           try {
             const r = await uploadFile(f, purpose, societyId ? { societyId } : undefined);
             onChange(r.fileId);
@@ -304,6 +334,8 @@ export function FileField({
           } catch {
             onChange(null);
             setState({ name: f.name, busy: false, error: 'The file could not be uploaded. Try again.' });
+          } finally {
+            onBusyChange?.(false);
           }
         }}
         className="block w-full text-[14px]"
@@ -321,6 +353,16 @@ export function FileField({
       )}
     </div>
   );
+}
+
+/**
+ * Counts the uploads a form's FileFields have running: pass `track` as each field's `onBusyChange` and keep Save
+ * disabled while `uploading` is true, so a record is never saved without its file.
+ */
+export function useUploadsPending() {
+  const [count, setCount] = useState(0);
+  const track = useCallback((busy: boolean) => setCount(n => Math.max(0, n + (busy ? 1 : -1))), []);
+  return { uploading: count > 0, track };
 }
 
 /** Search flats by label and pick one. `fixed` shows a flat that is already chosen. */

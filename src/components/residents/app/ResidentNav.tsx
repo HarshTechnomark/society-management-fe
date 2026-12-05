@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { AMENITY_FEATURE } from '@/components/amenities/resident/AmenityPlanGate';
 import { PARKING_ME_FEATURE } from '@/components/parking/me/ParkingPlanGate';
+import { STAFF_FEATURE } from '@/components/staff/format';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { SwitchAppButton } from '@/components/auth/SwitchAppButton';
 import { Button } from '@/components/ui/Button';
@@ -42,6 +43,13 @@ export const RESIDENT_NAV: Item[] = [
   { href: '/resident/bookings', label: 'My bookings', keys: [RES.amenities.view], feature: AMENITIES },
   // module 19: My parking, Add vehicle, Waitlist (needs `parking.vehicle_registry`, Standard)
   { href: '/resident/parking', label: 'Parking', keys: [RES.household.view], feature: PARKING_ME_FEATURE },
+  // module 20: Daily help (needs `staff.multi_flat_help_linking`, Standard)
+  {
+    href: '/resident/daily-help',
+    label: 'Daily help',
+    keys: [RES.household.view],
+    feature: STAFF_FEATURE.multiFlatLinking,
+  },
   { href: '/resident/notices', label: 'Notices', keys: [PERMISSIONS.resident.notices.view] },
   { href: '/resident/inbox', label: 'Inbox', keys: [RES.home.view] },
   { href: '/resident/notification-settings', label: 'Notification settings', keys: [RES.home.view] },
