@@ -5,6 +5,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { AMENITY_FEATURE } from '@/components/amenities/resident/AmenityPlanGate';
 import { PARKING_ME_FEATURE } from '@/components/parking/me/ParkingPlanGate';
 import { STAFF_FEATURE } from '@/components/staff/format';
+import { GOVERNANCE_FEATURE } from '@/components/governance/keys';
 import { VENDORS_FEATURE } from '@/components/vendors/keys';
 import { useWaterUsageShown } from '@/components/vendors/me/waterUsageNav';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
@@ -58,6 +59,31 @@ export const RESIDENT_NAV: Item[] = [
     label: 'Water usage',
     keys: [RES.dues.view],
     feature: VENDORS_FEATURE.residentConsumption,
+  },
+  // module 22: governance home, meetings, polls and votes, elections (Premium; the roll decides who votes)
+  {
+    href: '/resident/governance',
+    label: 'Governance',
+    keys: [RES.polls.view],
+    feature: GOVERNANCE_FEATURE.timeline,
+  },
+  {
+    href: '/resident/meetings',
+    label: 'Meetings',
+    keys: [RES.polls.view],
+    feature: GOVERNANCE_FEATURE.meetingScheduler,
+  },
+  {
+    href: '/resident/polls',
+    label: 'Polls and votes',
+    keys: [RES.polls.view],
+    feature: GOVERNANCE_FEATURE.polls,
+  },
+  {
+    href: '/resident/elections',
+    label: 'Elections',
+    keys: [RES.polls.view],
+    feature: GOVERNANCE_FEATURE.elections,
   },
   { href: '/resident/notices', label: 'Notices', keys: [PERMISSIONS.resident.notices.view] },
   { href: '/resident/inbox', label: 'Inbox', keys: [RES.home.view] },

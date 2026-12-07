@@ -49,6 +49,38 @@ const VENDORS_LIST_LINKS: Record<string, string> = {
 };
 
 /**
+ * Module 22 links (`/meetings/<id>`, `/governance/polls/<id>`, `/elections/<id>/officer`, `/meetings/<id>/minutes`,
+ * `/resolutions/<id>`, `/action-items/<id>`): admin pages live under `/admin/governance`; the register and action
+ * items open their list with `?open=<id>`.
+ */
+const GOV_LINK =
+  /^\/(?:governance\/)?(meetings|polls|elections|resolutions|action-items)(?:\/(\d+))?(?:\/(minutes|run|officer|results|nominations(?:\/\d+)?))?\/?$/;
+/** Resident: `/me/meetings/<id>`, `/me/polls/<id>`, `/me/elections/<id>[/nominations/<candidateId>]`, home links. */
+const ME_GOV_LINK =
+  /^\/(?:me\/)?(meetings|polls|elections)(?:\/(\d+))?(?:\/nominations\/(\d+)(?:\/\w+)?|\/\w+)?\/?$/;
+const ME_GOV_HOME = /^\/(?:me\/)?(?:governance(?:\/home)?|action-items(?:\/\d+)?|resolutions(?:\/\d+)?)\/?$/;
+
+function governanceAdminLink(deepLink: string): string | null {
+  const g = GOV_LINK.exec(deepLink);
+  if (!g) return null;
+  const [, area, id, sub] = g;
+  if (area === 'resolutions' || area === 'action-items')
+    return `/admin/governance/${area}${id ? `?open=${id}` : ''}`;
+  if (!id) return `/admin/governance/${area}`;
+  const base = `/admin/governance/${area}/${id}`;
+  if (sub === 'minutes' || sub === 'run' || sub === 'officer') return `${base}/${sub}`;
+  return base;
+}
+function governanceResidentLink(deepLink: string): string | null {
+  if (ME_GOV_HOME.test(deepLink)) return '/resident/governance';
+  const g = ME_GOV_LINK.exec(deepLink);
+  if (!g) return null;
+  const [, area, id, candidate] = g;
+  if (!id) return `/resident/${area}`;
+  return `/resident/${area}/${id}${candidate ? `?open=${candidate}` : ''}`;
+}
+
+/**
  * Deep links are app-relative (`/notices/12`, `/surveys/3`, `/emergency/9`, `/settings/notifications`); the admin app
  * lives under `/admin` and the resident app under `/resident`. A notice or survey link opens the list with that item's
  * drawer (`?open=<id>`); an alert link opens the list.
@@ -68,6 +100,8 @@ export const adminLink = (deepLink: string | null): string | null => {
   if (vt) return `/admin/vendors?tab=${vt[1]}&open=${vt[2]}`;
   const at = ASSETS_TAB_LINK.exec(deepLink);
   if (at) return `/admin/assets?tab=${at[1]}${at[2] ? `&open=${at[2]}` : ''}`;
+  const gv = governanceAdminLink(deepLink);
+  if (gv) return gv;
   return deepLink === '/admin' || deepLink.startsWith('/admin/')
     ? deepLink
     : `/admin${deepLink.startsWith('/') ? '' : '/'}${deepLink}`;
@@ -86,6 +120,8 @@ export function residentLink(deepLink: string | null): string | null {
   const dh = ME_DAILY_HELP_LINK.exec(deepLink);
   if (dh) return dh[1] ? `/resident/daily-help/${dh[1]}` : '/resident/daily-help';
   if (ME_CONSUMPTION_LINK.test(deepLink)) return '/resident/consumption';
+  const gv = governanceResidentLink(deepLink);
+  if (gv) return gv;
   if (deepLink.startsWith('/emergency')) return '/resident/emergency-alert';
   if (deepLink === '/settings/notifications') return '/resident/notification-settings';
   return deepLink;

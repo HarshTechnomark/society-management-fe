@@ -44,6 +44,7 @@ const AM = PERMISSIONS.amenities;
 const PK = PERMISSIONS.parking;
 const ST = PERMISSIONS.staff;
 const VN = PERMISSIONS.vendors;
+const GV = PERMISSIONS.governance;
 
 /** Links to the admin pages that exist today (modules 02, 03, 05, 07 to 14). */
 export const ADMIN_NAV: NavGroup[] = [
@@ -239,6 +240,48 @@ export const ADMIN_NAV: NavGroup[] = [
         label: 'Blackouts',
         keys: [AM.amenities.view],
         feature: 'amenities.blackout_maintenance',
+      },
+    ],
+  },
+  {
+    // Spec 22 section 11.1 More › Governance (Premium): one link per area, each with its view key and plan key.
+    title: 'Governance',
+    items: [
+      {
+        href: '/admin/governance/meetings',
+        label: 'Meetings',
+        keys: [GV.meetings.view],
+        feature: 'governance.meeting_scheduler',
+      },
+      {
+        href: '/admin/governance/resolutions',
+        label: 'Resolutions',
+        keys: [GV.meetings.view],
+        feature: 'governance.resolutions_register',
+      },
+      {
+        href: '/admin/governance/action-items',
+        label: 'Action items',
+        keys: [GV.meetings.view],
+        feature: 'governance.action_items_tracker',
+      },
+      {
+        href: '/admin/governance/polls',
+        label: 'Polls',
+        keys: [GV.polls.view],
+        feature: 'governance.polls_engine',
+      },
+      {
+        href: '/admin/governance/elections',
+        label: 'Elections',
+        keys: [GV.elections.view],
+        feature: 'governance.society_elections',
+      },
+      {
+        href: '/admin/settings/governance',
+        label: 'Governance settings',
+        keys: [GV.meetings.view],
+        feature: 'governance.meeting_scheduler',
       },
     ],
   },

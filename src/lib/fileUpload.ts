@@ -29,7 +29,9 @@ export type FilePurpose =
   | 'VENDOR_DOCUMENT'
   | 'VENDOR_INVOICE'
   | 'ASSET_MEDIA'
-  | 'WORK_PHOTO';
+  | 'WORK_PHOTO'
+  // module 22: agenda attachments, proxy forms, paper nomination forms (PRIVATE)
+  | 'GOVERNANCE_DOCUMENT';
 
 export interface FileUploader {
   upload(file: File, purpose: FilePurpose, opts?: UploadOptions): Promise<{ fileId: number }>;
