@@ -24,7 +24,12 @@ export type FilePurpose =
   | 'VEHICLE_DOCUMENT'
   | 'PARKING_RECORD'
   // module 20: police verification and other staff / help documents (PRIVATE)
-  | 'STAFF_DOCUMENT';
+  | 'STAFF_DOCUMENT'
+  // module 21: vendor KYC / contracts / quotations, bill copies, asset photos and manuals, work and meter photos
+  | 'VENDOR_DOCUMENT'
+  | 'VENDOR_INVOICE'
+  | 'ASSET_MEDIA'
+  | 'WORK_PHOTO';
 
 export interface FileUploader {
   upload(file: File, purpose: FilePurpose, opts?: UploadOptions): Promise<{ fileId: number }>;

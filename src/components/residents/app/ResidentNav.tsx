@@ -5,6 +5,8 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { AMENITY_FEATURE } from '@/components/amenities/resident/AmenityPlanGate';
 import { PARKING_ME_FEATURE } from '@/components/parking/me/ParkingPlanGate';
 import { STAFF_FEATURE } from '@/components/staff/format';
+import { VENDORS_FEATURE } from '@/components/vendors/keys';
+import { useWaterUsageShown } from '@/components/vendors/me/waterUsageNav';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { SwitchAppButton } from '@/components/auth/SwitchAppButton';
 import { Button } from '@/components/ui/Button';
@@ -50,6 +52,13 @@ export const RESIDENT_NAV: Item[] = [
     keys: [RES.household.view],
     feature: STAFF_FEATURE.multiFlatLinking,
   },
+  // module 21: own flat meter consumption (needs `assets.resident_consumption_view`, Premium)
+  {
+    href: '/resident/consumption',
+    label: 'Water usage',
+    keys: [RES.dues.view],
+    feature: VENDORS_FEATURE.residentConsumption,
+  },
   { href: '/resident/notices', label: 'Notices', keys: [PERMISSIONS.resident.notices.view] },
   { href: '/resident/inbox', label: 'Inbox', keys: [RES.home.view] },
   { href: '/resident/notification-settings', label: 'Notification settings', keys: [RES.home.view] },
@@ -62,6 +71,8 @@ export const RESIDENT_NAV: Item[] = [
   { href: '/resident/pets', label: 'My pets', keys: [RES.home.view] },
   { href: '/resident/documents', label: 'My documents', keys: [RES.home.view] },
 ];
+
+const WATER_USAGE_HREF = '/resident/consumption';
 
 /** Plan check like `useReadableFeature`: the loaded entitlements, else `features` of `/auth/me`. */
 function readable(me: Me, key: string): boolean {
@@ -83,7 +94,14 @@ export function ResidentNav({ children }: { children: ReactNode }) {
   const { me } = useMe();
   useEntitlements(); // the menu follows the plan
   const path = usePathname() ?? '';
-  const items = visibleResidentNav(me);
+  const allowed = visibleResidentNav(me);
+  // S14: Water usage is hidden when none of the caller's flats has a billable water meter.
+  const waterKey = me ? `${me.user.id}:${me.activeSocietyId ?? ''}` : null;
+  const waterShown = useWaterUsageShown(
+    waterKey,
+    allowed.some(i => i.href === WATER_USAGE_HREF),
+  );
+  const items = waterShown ? allowed : allowed.filter(i => i.href !== WATER_USAGE_HREF);
   const listRef = useRef<HTMLUListElement>(null);
   useEffect(() => {
     // Keep the active link visible in the sideways-scrolling row.

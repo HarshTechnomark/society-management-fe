@@ -34,6 +34,19 @@ const PARKING_LINK = /^\/parking\/(allotments|vehicles|violations|waitlist)(\/|$
 const ME_PARKING_LINK = /^\/me\/parking(?:\/draws\/([A-Za-z0-9-]+))?\/?$/;
 /** Resident daily help links (module 20): `/me/daily-help` and `/me/daily-help/<linkId>`. */
 const ME_DAILY_HELP_LINK = /^\/me\/daily-help(?:\/(\d+))?\/?$/;
+/**
+ * Module 21 links without a page of their own: a bill, contract or work order opens its tab with the drawer
+ * (`?open=<id>`); vendors, purchase orders and assets have detail pages under `/admin` already.
+ */
+const VENDORS_TAB_LINK = /^\/vendors\/(bills|contracts)\/(\d+)\/?$/;
+const ASSETS_TAB_LINK = /^\/(?:assets\/)?(work-orders|meters)(?:\/(\d+))?\/?$/;
+const ME_CONSUMPTION_LINK = /^\/me\/(?:utility-readings|consumption)\/?$/;
+/** The module 21 template default links (bank, KYC, warranty, readings, QR sheet) name lists, not records. */
+const VENDORS_LIST_LINKS: Record<string, string> = {
+  '/vendors/list': '/admin/vendors',
+  '/vendors/assets': '/admin/assets',
+  '/vendors/meters': '/admin/assets?tab=meters',
+};
 
 /**
  * Deep links are app-relative (`/notices/12`, `/surveys/3`, `/emergency/9`, `/settings/notifications`); the admin app
@@ -49,6 +62,12 @@ export const adminLink = (deepLink: string | null): string | null => {
   if (bk) return `/admin/bookings?tab=list&booking=${bk[1]}`;
   const pk = PARKING_LINK.exec(deepLink);
   if (pk) return `/admin/parking?tab=${pk[1]}`;
+  const vl = VENDORS_LIST_LINKS[deepLink.replace(/\/$/, '')];
+  if (vl) return vl;
+  const vt = VENDORS_TAB_LINK.exec(deepLink);
+  if (vt) return `/admin/vendors?tab=${vt[1]}&open=${vt[2]}`;
+  const at = ASSETS_TAB_LINK.exec(deepLink);
+  if (at) return `/admin/assets?tab=${at[1]}${at[2] ? `&open=${at[2]}` : ''}`;
   return deepLink === '/admin' || deepLink.startsWith('/admin/')
     ? deepLink
     : `/admin${deepLink.startsWith('/') ? '' : '/'}${deepLink}`;
@@ -66,6 +85,7 @@ export function residentLink(deepLink: string | null): string | null {
   if (mp) return mp[1] ? `/resident/parking/draws/${mp[1]}` : '/resident/parking';
   const dh = ME_DAILY_HELP_LINK.exec(deepLink);
   if (dh) return dh[1] ? `/resident/daily-help/${dh[1]}` : '/resident/daily-help';
+  if (ME_CONSUMPTION_LINK.test(deepLink)) return '/resident/consumption';
   if (deepLink.startsWith('/emergency')) return '/resident/emergency-alert';
   if (deepLink === '/settings/notifications') return '/resident/notification-settings';
   return deepLink;

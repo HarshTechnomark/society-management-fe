@@ -22,6 +22,8 @@ interface NavItem {
   keys: PermissionKey[];
   /** Hidden (not greyed) when the plan of the society lacks this entitlement. */
   feature?: string;
+  /** Hidden unless the plan has at least one of these (module 21 Assets: register or meters, BR-21-60). */
+  anyFeature?: string[];
   /** Shows the "waiting for me" count of `GET /approvals/counts` next to the label. */
   badge?: 'approvalsForMe';
 }
@@ -41,6 +43,7 @@ const SEC = PERMISSIONS.security;
 const AM = PERMISSIONS.amenities;
 const PK = PERMISSIONS.parking;
 const ST = PERMISSIONS.staff;
+const VN = PERMISSIONS.vendors;
 
 /** Links to the admin pages that exist today (modules 02, 03, 05, 07 to 14). */
 export const ADMIN_NAV: NavGroup[] = [
@@ -194,6 +197,29 @@ export const ADMIN_NAV: NavGroup[] = [
     ],
   },
   {
+    // Spec 21 section 11: "Vendors" (icon `truck`) and "Assets" (icon `wrench`). Meters alone stay reachable on a
+    // Standard plan with metered billing (BR-21-60).
+    title: 'Vendors and assets',
+    items: [
+      {
+        href: '/admin/vendors',
+        label: 'Vendors',
+        keys: [VN.vendors.view, VN.purchaseOrders.view],
+        feature: 'procurement.vendor_master',
+      },
+      {
+        href: '/admin/assets',
+        label: 'Assets',
+        keys: [VN.assets.view],
+        anyFeature: [
+          'assets.asset_register',
+          'assets.meter_registry_and_readings',
+          'billing.metered_water_slabs',
+        ],
+      },
+    ],
+  },
+  {
     title: 'Amenities',
     items: [
       {
@@ -237,7 +263,8 @@ export function visibleAdminNav(me: Me | null): NavGroup[] {
     items: g.items.filter(
       i =>
         (i.keys.length === 0 || i.keys.some(k => hasPermission(me, k))) &&
-        (!i.feature || hasFeature(i.feature)),
+        (!i.feature || hasFeature(i.feature)) &&
+        (!i.anyFeature || i.anyFeature.some(f => hasFeature(f))),
     ),
   })).filter(g => g.items.length > 0);
 }

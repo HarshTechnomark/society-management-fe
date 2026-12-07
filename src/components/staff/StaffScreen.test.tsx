@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { navigationMock, resetAll, sampleMe, search } from '@/test/helpers';
+import { mockApi, navigationMock, resetAll, sampleMe, search } from '@/test/helpers';
 import { signInAs } from '@/test/residentsHelpers';
 import { STAFF_ADMIN, STAFF_PREMIUM, STAFF_STANDARD } from '@/test/staffFixtures';
 import { ADMIN_NAV, visibleAdminNav } from '@/components/setup/AdminNav';
@@ -24,7 +24,12 @@ import { StaffPlanGate } from './StaffPlanGate';
 import { StaffScreen } from './StaffScreen';
 
 vi.mock('next/navigation', () => navigationMock());
-beforeEach(() => resetAll());
+// Block real network for every test: an unmocked request would reach whatever answers on the test origin
+// (localhost:3000), and a 401 from it signs the test session out in a later test.
+beforeEach(() => {
+  resetAll();
+  mockApi({});
+});
 
 describe('Staff shell (11.1)', () => {
   it('shows the seven tabs in spec order on Premium with every staff permission', async () => {

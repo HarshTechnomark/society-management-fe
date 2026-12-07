@@ -1,6 +1,7 @@
 import { resetResidentSession } from '@/services/paymentsResident.service';
 import { resetPaymentsSession } from '@/services/payments.service';
 import { resetCollectionsSession } from '@/services/collections.service';
+import { resetWaterUsageCheck } from '@/components/vendors/me/waterUsageNav';
 import { vi } from 'vitest';
 import { configureApiClient } from '@/lib/apiClient';
 import { flow } from '@/lib/authFlow';
@@ -95,6 +96,7 @@ export function resetAll() {
   resetResidentSession();
   resetCollectionsSession();
   resetPaymentsSession();
+  resetWaterUsageCheck();
   router.push.mockReset();
   router.replace.mockReset();
   search.current = new URLSearchParams();

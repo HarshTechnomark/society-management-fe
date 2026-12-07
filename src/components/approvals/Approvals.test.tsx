@@ -285,6 +285,23 @@ describe('Detail and decisions', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel request' })).toBeInTheDocument();
   });
+  it('keeps a refusal by the item (422) on screen, not only in a toast', async () => {
+    await open(detailRaw(), {
+      'POST /approvals/5012/approve': err(
+        422,
+        'VENDOR_BILL_NOT_PAYABLE',
+        undefined,
+        "The vendor's new bank details are waiting for verification",
+      ),
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    const dlg = await topDialog();
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Approve' }));
+    const alert = await screen.findByTestId('approval-refused');
+    expect(alert).toHaveTextContent(
+      "Not done: The vendor's new bank details are waiting for verification The request stays pending.",
+    );
+  });
   it('says so and reloads when the item changed meanwhile', async () => {
     const api = await open(detailRaw(), { 'POST /approvals/5012/approve': err(409, 'STALE_VERSION') });
     const before = api.calls.filter(c => c.path === '/approvals/5012' && c.method === 'GET').length;

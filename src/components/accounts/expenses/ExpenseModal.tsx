@@ -44,6 +44,16 @@ export const BILL_ABOVE_PAISE = 200000;
 /** What the form says about approval: no amounts, the society's rules decide. */
 export const APPROVAL_POLICY_TEXT = "Whether this needs approval depends on your society's approval rules.";
 
+/** Module 21 "Record payment" hand-off: the approved bill this expense pays (`?vendorBillId=`). */
+export interface VendorBillToPay {
+  id: number;
+  vendorId: number;
+  vendorName: string;
+  /** Bill number, else the vendor's invoice number. */
+  label: string;
+  outstandingPaise: number;
+}
+
 const moneyField = (text: string): number | null | undefined => {
   if (!text.trim()) return undefined;
   return rupeesToPaise(text);
@@ -51,14 +61,17 @@ const moneyField = (text: string): number | null | undefined => {
 
 /**
  * Add or edit an expense (spec 8.6, 11.2). "Save expense" sends `submit: true`, "Save as draft" sends false.
- * Pass `expense` to edit a draft, rejected or changes-requested expense.
+ * Pass `expense` to edit a draft, rejected or changes-requested expense. Pass `vendorBill` to pay a module 21 bill:
+ * the type is VENDOR_BILL, the amount and payee come from the bill, and the server books it to vendor payables.
  */
 export function ExpenseModal({
   expense,
+  vendorBill,
   onClose,
   onSaved,
 }: {
   expense?: ExpenseDetail;
+  vendorBill?: VendorBillToPay;
   onClose: () => void;
   onSaved: (r: ExpenseResult, submitted: boolean) => void;
 }) {
@@ -72,10 +85,16 @@ export function ExpenseModal({
   const ledgerMissing = ledgers.error != null;
   const fundsMissing = funds.error != null;
 
-  const [type, setType] = useState<ExpenseType>(expense?.expenseType ?? 'DIRECT');
-  const [amount, setAmount] = useState(expense ? paiseText(expense.grossAmountPaise) : '');
+  const [type, setType] = useState<ExpenseType>(
+    expense?.expenseType ?? (vendorBill ? 'VENDOR_BILL' : 'DIRECT'),
+  );
+  const [amount, setAmount] = useState(
+    expense ? paiseText(expense.grossAmountPaise) : vendorBill ? paiseText(vendorBill.outstandingPaise) : '',
+  );
   const [date, setDate] = useState(expense?.expenseDate || today());
-  const [payee, setPayee] = useState(expense?.payee ?? '');
+  const [payee, setPayee] = useState(expense?.payee ?? vendorBill?.vendorName ?? '');
+  // A vendor bill payment goes to vendor payables (the server picks the head), with no GST of its own.
+  const isBill = type === 'VENDOR_BILL';
   const [head, setHead] = useState(expense?.ledgerAccount ? String(expense.ledgerAccount.id) : '');
   const [paidFrom, setPaidFrom] = useState(expense?.paidFrom ? String(expense.paidFrom.id) : '');
   const [mode, setMode] = useState(expense?.paymentMode ?? '');
@@ -126,7 +145,7 @@ export function ExpenseModal({
       e.date = 'Choose a date that is not in the future.';
     if (payee.trim().length < 2 || payee.trim().length > 150)
       e.payee = 'Enter who was paid (2 to 150 letters).';
-    if (!head) e.head = 'Choose a category.';
+    if (!head && !isBill) e.head = 'Choose a category.';
     if (!paidFrom || !/^\d+$/.test(paidFrom)) e.paidFrom = 'Choose where the money comes from.';
     if (!mode) e.mode = 'Choose how it was paid.';
     const ref = reference.trim();
@@ -134,6 +153,8 @@ export function ExpenseModal({
       e.reference = 'Enter the cheque number or UTR (6 to 30 letters and digits).';
     const gstP = moneyField(gst);
     const tdsP = moneyField(tds);
+    if (vendorBill && amountPaise !== null && amountPaise > vendorBill.outstandingPaise)
+      e.amount = `Enter at most ${inr(vendorBill.outstandingPaise)}, the amount still unpaid on the bill.`;
     if (gstP === null) e.gst = 'Enter the GST amount in rupees.';
     else if (gstP !== undefined && amountPaise !== null && gstP >= amountPaise)
       e.gst = 'GST must be less than the amount.';
@@ -153,7 +174,8 @@ export function ExpenseModal({
       expenseType: type,
       expenseDate: date,
       payee: payee.trim(),
-      ledgerAccountId: Number(head),
+      ...(isBill ? {} : { ledgerAccountId: Number(head) }),
+      ...(vendorBill ? { vendorId: vendorBill.vendorId, vendorBillId: vendorBill.id } : {}),
       grossAmountPaise: amountPaise,
       paidFromLedgerAccountId: Number(paidFrom),
       paymentMode: mode,
@@ -240,6 +262,12 @@ export function ExpenseModal({
       }
     >
       {expense?.rejectionReason && <Alert tone="warn">Sent back: {expense.rejectionReason}</Alert>}
+      {vendorBill && (
+        <Alert tone="info">
+          Paying vendor bill {vendorBill.label} of {vendorBill.vendorName}. Unpaid:{' '}
+          {inr(vendorBill.outstandingPaise)}. It is booked to vendor payables.
+        </Alert>
+      )}
       <Input
         label="Amount (₹)"
         required
@@ -267,15 +295,17 @@ export function ExpenseModal({
       />
       {ledgerMissing ? (
         <>
-          <Input
-            label="Category (ledger account number)"
-            required
-            inputMode="numeric"
-            value={head}
-            error={errors.head}
-            hint="The list of categories could not be loaded, so type the account number."
-            onChange={e => setHead(e.target.value.replace(/\D/g, ''))}
-          />
+          {!isBill && (
+            <Input
+              label="Category (ledger account number)"
+              required
+              inputMode="numeric"
+              value={head}
+              error={errors.head}
+              hint="The list of categories could not be loaded, so type the account number."
+              onChange={e => setHead(e.target.value.replace(/\D/g, ''))}
+            />
+          )}
           <Input
             label="Paid from (ledger account number)"
             required
@@ -288,17 +318,19 @@ export function ExpenseModal({
         </>
       ) : (
         <>
-          <Select
-            label="Category"
-            required
-            value={head}
-            error={errors.head}
-            onChange={e => setHead(e.target.value)}
-            options={[
-              { value: '', label: loadingLedgers ? 'Loading categories...' : 'Choose a category' },
-              ...heads.map(h => ({ value: String(h.id), label: h.name })),
-            ]}
-          />
+          {!isBill && (
+            <Select
+              label="Category"
+              required
+              value={head}
+              error={errors.head}
+              onChange={e => setHead(e.target.value)}
+              options={[
+                { value: '', label: loadingLedgers ? 'Loading categories...' : 'Choose a category' },
+                ...heads.map(h => ({ value: String(h.id), label: h.name })),
+              ]}
+            />
+          )}
           <Select
             label="Paid from"
             required
@@ -406,14 +438,14 @@ export function ExpenseModal({
         onChange={e => setNote(e.target.value)}
       />
       <Alert tone="info">Posting reduces the live society balance at once.</Alert>
-      {(premiumExpenses || tdsOn) && (
+      {(premiumExpenses || tdsOn) && !isBill && (
         <div className="mt-3">
           <Button size="sm" variant="ghost" aria-expanded={more} onClick={() => setMore(m => !m)}>
             {more ? 'Hide more details' : 'More details'}
           </Button>
           {more && (
             <div className="mt-2">
-              {premiumExpenses && (
+              {premiumExpenses && !isBill && (
                 <Select
                   label="Expense type"
                   value={type}

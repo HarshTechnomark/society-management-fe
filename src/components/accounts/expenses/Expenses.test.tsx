@@ -4,8 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/components/ui/Toast';
 import { resetAccountsExpensesSession } from '@/services/accountsExpenses.service';
 import { detailRaw, EXP_FEATURES, EXP_PERMS, expenseRaw, ledgerTree } from '@/test/expensesFixtures';
-import { err, mockApi, navigationMock, ok, resetAll } from '@/test/helpers';
+import { err, mockApi, navigationMock, ok, resetAll, router, search } from '@/test/helpers';
 import { signIn } from '@/test/setupHelpers';
+import { billDetailRaw } from '@/test/vendorsFixtures';
 import { CashBookScreen, cashBookCsv } from '../cashbook/CashBookScreen';
 import { APPROVAL_POLICY_TEXT } from './ExpenseModal';
 import { ExpensesScreen } from './ExpensesScreen';
@@ -56,6 +57,61 @@ describe('Expenses list', () => {
     await screen.findAllByTestId('expense-row');
     await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
     await waitFor(() => expect(api.calls.some(c => c.path === '/expenses/export')).toBe(true));
+  });
+});
+
+describe('Pay a vendor bill (module 21 "Record payment", ?vendorBillId=)', () => {
+  it('opens the form filled from the bill and sends vendorBillId with type VENDOR_BILL', async () => {
+    search.current = new URLSearchParams('vendorBillId=207');
+    const api = renderIt(<ExpensesScreen />, {
+      'GET /vendor-bills/207': ok(billDetailRaw({ outstandingPaise: 1664000, paidPaise: 0 })),
+      'POST /expenses': ok({ id: 9, status: 'PENDING_APPROVAL', version: 1 }),
+    });
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent(
+      'Paying vendor bill VB/2026-27/000017 of Shree Ganesh Lift Services Pvt Ltd',
+    );
+    expect(within(dialog).getByLabelText(/Amount/)).toHaveValue('16640');
+    expect(within(dialog).getByLabelText(/Payee/)).toHaveValue('Shree Ganesh Lift Services Pvt Ltd');
+    expect(within(dialog).queryByLabelText(/Category/)).toBeNull();
+    await userEvent.clear(within(dialog).getByLabelText(/Amount/));
+    await userEvent.type(within(dialog).getByLabelText(/Amount/), '20000');
+    await waitFor(() =>
+      expect(within(dialog).getAllByRole('option', { name: /HDFC|Cash/ }).length).toBeGreaterThan(0),
+    );
+    await userEvent.selectOptions(within(dialog).getByLabelText(/Paid from/), '12');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save expense' }));
+    expect(within(dialog).getByText(/Enter at most ₹16,640/)).toBeInTheDocument();
+    await userEvent.clear(within(dialog).getByLabelText(/Amount/));
+    await userEvent.type(within(dialog).getByLabelText(/Amount/), '10000');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save expense' }));
+    await waitFor(() => expect(api.last('POST', '/expenses')).toBeTruthy());
+    const body = api.last('POST', '/expenses')!.body as Record<string, unknown>;
+    expect(body).toMatchObject({
+      expenseType: 'VENDOR_BILL',
+      vendorId: 31,
+      vendorBillId: 207,
+      grossAmountPaise: 1000000,
+      payee: 'Shree Ganesh Lift Services Pvt Ltd',
+      paidFromLedgerAccountId: 12,
+      submit: true,
+    });
+    expect(body).not.toHaveProperty('ledgerAccountId');
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/admin/accounts/expenses'));
+  });
+  it('says so when the bill has nothing left to pay', async () => {
+    search.current = new URLSearchParams('vendorBillId=207');
+    renderIt(<ExpensesScreen />, {
+      'GET /vendor-bills/207': ok(billDetailRaw({ status: 'PAID', paidPaise: 1664000, outstandingPaise: 0 })),
+    });
+    expect(await screen.findByText(/This vendor bill has nothing left to pay/)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  it('ignores the link without the create key', async () => {
+    search.current = new URLSearchParams('vendorBillId=207');
+    const api = renderIt(<ExpensesScreen />, {}, ['settings.society.view', 'finance.expenses.view']);
+    await screen.findAllByTestId('expense-row');
+    expect(api.calls.some(c => c.path === '/vendor-bills/207')).toBe(false);
   });
 });
 

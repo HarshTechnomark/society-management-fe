@@ -1,11 +1,13 @@
 'use client';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { Card, Page, PageHead } from '@/components/common/PageHead';
 import { Segments } from '@/components/residents/common';
 import { Gate } from '@/components/setup/Gate';
+import { Alert } from '@/components/ui/Alert';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { Input } from '@/components/ui/Input';
@@ -15,9 +17,10 @@ import { useLoad } from '@/hooks/useLoad';
 import { usePermission } from '@/hooks/usePermission';
 import { inr, shortDate } from '@/lib/money';
 import { accountsExpensesService as svc } from '@/services/accountsExpenses.service';
+import { vendorBillsService } from '@/services/vendors.bills';
 import type { ExpenseItem, ExpenseQuery } from '@/types/accountsExpenses';
 import { ExpenseDrawer } from './ExpenseDrawer';
-import { ExpenseModal } from './ExpenseModal';
+import { ExpenseModal, type VendorBillToPay } from './ExpenseModal';
 import {
   STATUS_FILTERS,
   downloadBlob,
@@ -29,6 +32,21 @@ import {
 
 const E = PERMISSIONS.finance.expenses;
 const LIMIT = 20;
+const HERE = '/admin/accounts/expenses';
+
+/** `GET /vendor-bills/:id` → what the add form needs; null when nothing is left to pay. */
+async function billToPay(id: number): Promise<VendorBillToPay | null> {
+  const b = await vendorBillsService.detail(id);
+  const payable = (b.status === 'APPROVED' || b.status === 'PARTIALLY_PAID') && b.outstandingPaise > 0;
+  if (!payable || !b.vendor) return null;
+  return {
+    id: b.id,
+    vendorId: b.vendor.id,
+    vendorName: b.vendor.legalName,
+    label: b.billNo ?? b.vendorInvoiceNo,
+    outstandingPaise: b.outstandingPaise,
+  };
+}
 
 export function buildExpenseQuery(
   status: StatusFilterKey,
@@ -70,6 +88,15 @@ function Inner() {
   const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
+  // Module 21 "Record payment" link: `?vendorBillId=` opens the add form filled from the bill.
+  const router = useRouter();
+  const params = useSearchParams();
+  const [billId, setBillId] = useState(() => (canCreate ? Number(params.get('vendorBillId')) || null : null));
+  const bill = useLoad(() => (billId ? billToPay(billId) : Promise.resolve(null)), billId);
+  const closeBill = () => {
+    setBillId(null);
+    router.replace(HERE);
+  };
   const [exporting, setExporting] = useState(false);
   const query = buildExpenseQuery(status, q, from, to, mine, page);
   const list = useLoad(() => svc.list(query), JSON.stringify(query));
@@ -111,6 +138,18 @@ function Inner() {
           </>
         }
       />
+      {billId !== null && !bill.loading && (bill.error != null || bill.data === null) && (
+        <div className="mb-3">
+          <Alert tone={bill.error != null ? 'bad' : 'warn'}>
+            {bill.error != null
+              ? `The vendor bill could not be loaded: ${expenseError(bill.error)}`
+              : 'This vendor bill has nothing left to pay, or it is not approved yet.'}{' '}
+            <Button size="sm" variant="ghost" onClick={closeBill}>
+              Dismiss
+            </Button>
+          </Alert>
+        </div>
+      )}
       <Card>
         <div className="mb-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
           <Input
@@ -212,11 +251,13 @@ function Inner() {
       {openId !== null && (
         <ExpenseDrawer id={openId} onClose={() => setOpenId(null)} onChanged={list.reload} />
       )}
-      {adding && (
+      {(adding || (billId !== null && bill.data)) && (
         <ExpenseModal
-          onClose={() => setAdding(false)}
+          vendorBill={adding ? undefined : (bill.data ?? undefined)}
+          onClose={() => (adding ? setAdding(false) : closeBill())}
           onSaved={(r, submitted) => {
-            setAdding(false);
+            if (adding) setAdding(false);
+            else closeBill();
             toast.show(
               r.status === 'POSTED'
                 ? 'Expense posted.'

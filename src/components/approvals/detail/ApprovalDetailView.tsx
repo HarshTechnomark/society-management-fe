@@ -14,6 +14,7 @@ import { useLoad } from '@/hooks/useLoad';
 import { usePermission } from '@/hooks/usePermission';
 import { inr } from '@/lib/money';
 import { adminLink } from '@/components/notifications/format';
+import { ApiError } from '@/lib/apiClient';
 import { approvalsService } from '@/services/approvals.service';
 import type { ApprovalDetail, ApprovalSlot } from '@/types/approvals';
 import {
@@ -46,6 +47,8 @@ export function ApprovalDetailView({ id, onChanged }: { id: number; onChanged?: 
   const canEditRules = usePermission(PERMISSIONS.settings.approvalRules.edit);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [actingFor, setActingFor] = useState('');
+  /** A decision the item refused (422, e.g. the vendor's bank details wait for verification): kept on screen. */
+  const [refused, setRefused] = useState<string | null>(null);
   const needNames = (load.data?.steps ?? []).some(s => s.slots.some(isNamedByUser));
   const people = useLoad(
     () => (needNames ? committeeMembers().catch(() => []) : Promise.resolve([])),
@@ -80,8 +83,12 @@ export function ApprovalDetailView({ id, onChanged }: { id: number; onChanged?: 
   /** The card's link is app-relative (`/amenities/bookings/12`, `/notices/4`): resolve it inside the admin app. */
   const itemHref = adminLink(d.link);
 
-  /** Runs one decision: success closes the dialog and reloads; a changed item reloads quietly; other errors stay in a toast. */
+  /**
+   * Runs one decision: success closes the dialog and reloads; a changed item reloads quietly; a refusal by the item
+   * (422) also stays on screen above the buttons; other errors stay in a toast.
+   */
   async function run(done: string, fn: () => Promise<unknown>) {
+    setRefused(null);
     try {
       await fn();
       toast.show(done);
@@ -90,6 +97,10 @@ export function ApprovalDetailView({ id, onChanged }: { id: number; onChanged?: 
       onChanged?.();
     } catch (e) {
       toast.show(approvalError(e), isStale(e) ? 'warning' : 'error');
+      if (e instanceof ApiError && e.status === 422) {
+        setDialog(null);
+        setRefused(approvalError(e));
+      }
       if (isStale(e)) {
         setDialog(null);
         load.reload();
@@ -129,6 +140,12 @@ export function ApprovalDetailView({ id, onChanged }: { id: number; onChanged?: 
         <Link href={itemHref} className="text-[14px] font-semibold underline underline-offset-2">
           Open the item
         </Link>
+      )}
+
+      {refused && pending && (
+        <div data-testid="approval-refused">
+          <Alert tone="bad">Not done: {refused} The request stays pending.</Alert>
+        </div>
       )}
 
       {pending && !my.canApprove && !my.canReject && my.reason && (

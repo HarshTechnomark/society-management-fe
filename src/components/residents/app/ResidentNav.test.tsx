@@ -23,6 +23,46 @@ afterEach(() => {
 });
 
 describe('ResidentNav', () => {
+  const waterMe = () => {
+    const me = sampleMe({
+      permissions: ['resident.dues.view'],
+      features: ['assets.resident_consumption_view'],
+    });
+    me.session.clientApp = 'RESIDENT';
+    return me;
+  };
+  const waterRoutes = (hasBillableMeter: boolean) => ({
+    'GET /auth/apps': ok({ current: 'RESIDENT', available: [] }),
+    'GET /me/dues': ok({ units: [{ unitId: 501, unitLabel: 'A-501' }] }),
+    'GET /me/utility-readings': ok({
+      unit: { id: 501, label: 'A-501' },
+      meterType: 'WATER',
+      uom: 'KL',
+      hasBillableMeter,
+      months: [],
+      societyMedianMilli: null,
+    }),
+  });
+
+  it('hides Water usage when the flat has no billable water meter (S14)', async () => {
+    const api = mockApi(waterRoutes(false));
+    setMe(waterMe());
+    render(<ResidentNav>page</ResidentNav>);
+    await waitFor(() => expect(api.last('GET', '/me/utility-readings')).toBeTruthy());
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Water usage' })).toBeNull());
+  });
+
+  it('keeps Water usage when the flat has a billable water meter', async () => {
+    const api = mockApi(waterRoutes(true));
+    setMe(waterMe());
+    render(<ResidentNav>page</ResidentNav>);
+    await waitFor(() => expect(api.last('GET', '/me/utility-readings')).toBeTruthy());
+    expect(screen.getByRole('link', { name: 'Water usage' })).toHaveAttribute(
+      'href',
+      '/resident/consumption',
+    );
+  });
+
   it('offers the way back to the society admin on the single sign-in address', async () => {
     const admin = sampleMe();
     const api = mockApi({
