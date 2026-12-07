@@ -29,6 +29,8 @@ const PUBLIC_PATHS = [
   '/status',
   // the pay-by-link page (module 12, 11.4) opens without sign-in on every host
   '/pay',
+  // the certificate verification page (module 23, 11.3): the QR target, no sign-in
+  '/verify',
   '/_next',
   // files of `public/` (CSV templates of the imports, modules 08 and 11)
   '/templates',

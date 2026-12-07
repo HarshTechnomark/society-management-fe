@@ -5,6 +5,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { AMENITY_FEATURE } from '@/components/amenities/resident/AmenityPlanGate';
 import { PARKING_ME_FEATURE } from '@/components/parking/me/ParkingPlanGate';
 import { STAFF_FEATURE } from '@/components/staff/format';
+import { DOCUMENTS_FEATURE } from '@/components/documents/keys';
 import { GOVERNANCE_FEATURE } from '@/components/governance/keys';
 import { VENDORS_FEATURE } from '@/components/vendors/keys';
 import { useWaterUsageShown } from '@/components/vendors/me/waterUsageNav';
@@ -84,6 +85,37 @@ export const RESIDENT_NAV: Item[] = [
     label: 'Elections',
     keys: [RES.polls.view],
     feature: GOVERNANCE_FEATURE.elections,
+  },
+  // module 23: society documents, certificates, membership, rules and my violations (`resident.documents.view`)
+  {
+    href: '/resident/society-documents',
+    label: 'Society documents',
+    keys: [RES.documents.view],
+    feature: DOCUMENTS_FEATURE.folderRepository,
+  },
+  {
+    href: '/resident/certificates',
+    label: 'Certificates',
+    keys: [RES.documents.view],
+    feature: DOCUMENTS_FEATURE.certificateDesk,
+  },
+  {
+    href: '/resident/membership',
+    label: 'My membership',
+    keys: [RES.documents.view],
+    feature: DOCUMENTS_FEATURE.statutoryRegisters,
+  },
+  {
+    href: '/resident/rule-book',
+    label: 'Rules',
+    keys: [RES.documents.view],
+    feature: DOCUMENTS_FEATURE.ruleBook,
+  },
+  {
+    href: '/resident/violations',
+    label: 'My violations',
+    keys: [RES.documents.view],
+    feature: DOCUMENTS_FEATURE.ruleBook,
   },
   { href: '/resident/notices', label: 'Notices', keys: [PERMISSIONS.resident.notices.view] },
   { href: '/resident/inbox', label: 'Inbox', keys: [RES.home.view] },

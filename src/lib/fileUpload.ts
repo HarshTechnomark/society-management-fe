@@ -31,7 +31,11 @@ export type FilePurpose =
   | 'ASSET_MEDIA'
   | 'WORK_PHOTO'
   // module 22: agenda attachments, proxy forms, paper nomination forms (PRIVATE)
-  | 'GOVERNANCE_DOCUMENT';
+  | 'GOVERNANCE_DOCUMENT'
+  // module 23: library documents, compliance evidence, indemnity bonds, nomination forms (50 MB, any type);
+  // violation evidence (photos, PDF, MP4 up to 25 MB)
+  | 'DOCUMENT'
+  | 'RULE_EVIDENCE';
 
 export interface FileUploader {
   upload(file: File, purpose: FilePurpose, opts?: UploadOptions): Promise<{ fileId: number }>;

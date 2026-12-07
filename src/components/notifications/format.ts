@@ -81,6 +81,35 @@ function governanceResidentLink(deepLink: string): string | null {
 }
 
 /**
+ * Module 23 links (BE README 3.7): the admin pages that open a drawer read `?open=<id>` (packs, certificate requests,
+ * compliance occurrences) and the members register reads `?export=<id>`; the rest (`/documents/library?…`,
+ * `/registers/members/<id>`, `/registers/share-certificates/<id>`, `/rules/violations/<id>`) are admin paths as sent.
+ */
+const DOCS_DRAWER_LINK =
+  /^\/(?:documents\/(packs|certificates)|compliance\/(occurrences)|registers\/(exports))\/(\d+)\/?$/;
+/** Resident: `/me/certificates[/<id>]`, `/me/membership`, `/me/rule-book`, `/me/violations[/<id>]`, `/me/society-documents`. */
+const ME_DOCS_LINK =
+  /^\/me\/(certificates|membership|rule-book|violations|society-documents)(?:\/(\d+))?\/?$/;
+
+function documentsAdminLink(deepLink: string): string | null {
+  const m = DOCS_DRAWER_LINK.exec(deepLink);
+  if (!m) return null;
+  const [, docArea, compliance, register, id] = m;
+  if (docArea === 'packs') return `/admin/documents/packs?open=${id}`;
+  if (docArea === 'certificates') return `/admin/certificates?open=${id}`;
+  if (compliance) return `/admin/compliance?open=${id}`;
+  return register ? `/admin/registers/members?export=${id}` : null;
+}
+function documentsResidentLink(deepLink: string): string | null {
+  const m = ME_DOCS_LINK.exec(deepLink);
+  if (!m) return null;
+  const [, area, id] = m;
+  return id && (area === 'certificates' || area === 'violations')
+    ? `/resident/${area}/${id}`
+    : `/resident/${area}`;
+}
+
+/**
  * Deep links are app-relative (`/notices/12`, `/surveys/3`, `/emergency/9`, `/settings/notifications`); the admin app
  * lives under `/admin` and the resident app under `/resident`. A notice or survey link opens the list with that item's
  * drawer (`?open=<id>`); an alert link opens the list.
@@ -102,6 +131,8 @@ export const adminLink = (deepLink: string | null): string | null => {
   if (at) return `/admin/assets?tab=${at[1]}${at[2] ? `&open=${at[2]}` : ''}`;
   const gv = governanceAdminLink(deepLink);
   if (gv) return gv;
+  const dc = documentsAdminLink(deepLink);
+  if (dc) return dc;
   return deepLink === '/admin' || deepLink.startsWith('/admin/')
     ? deepLink
     : `/admin${deepLink.startsWith('/') ? '' : '/'}${deepLink}`;
@@ -122,6 +153,8 @@ export function residentLink(deepLink: string | null): string | null {
   if (ME_CONSUMPTION_LINK.test(deepLink)) return '/resident/consumption';
   const gv = governanceResidentLink(deepLink);
   if (gv) return gv;
+  const dc = documentsResidentLink(deepLink);
+  if (dc) return dc;
   if (deepLink.startsWith('/emergency')) return '/resident/emergency-alert';
   if (deepLink === '/settings/notifications') return '/resident/notification-settings';
   return deepLink;

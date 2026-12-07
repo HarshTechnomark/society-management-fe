@@ -91,3 +91,21 @@ describe('the pay-by-link page (module 12)', () => {
     expect(at('https://societyapp.in/pay/AB12CD34EF').status).toBe(200);
   });
 });
+
+describe('the certificate verification page (module 23)', () => {
+  it('opens on every host (the QR target is my.societyapp.in/verify/<code>) without rewriting', () => {
+    for (const host of ['app', 'admin', 'my', 'gate', 'work']) {
+      const res = at(`https://${host}.societyapp.in/verify/AB12CD34EF56GH78`);
+      expect(res.headers.get('x-middleware-rewrite'), host).toBeNull();
+      expect(res.status, host).toBe(200);
+    }
+    expect(at('https://societyapp.in/verify/AB12CD34EF56GH78').status).toBe(200);
+  });
+
+  it('still rewrites look-alike app paths and keeps the email verification page', () => {
+    expect(at('https://my.societyapp.in/verify-email').headers.get('x-middleware-rewrite')).toBeNull();
+    expect(at('https://my.societyapp.in/verifyx').headers.get('x-middleware-rewrite')).toContain(
+      '/resident/verifyx',
+    );
+  });
+});

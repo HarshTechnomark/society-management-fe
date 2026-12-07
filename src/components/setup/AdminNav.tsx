@@ -45,6 +45,7 @@ const PK = PERMISSIONS.parking;
 const ST = PERMISSIONS.staff;
 const VN = PERMISSIONS.vendors;
 const GV = PERMISSIONS.governance;
+const DC = PERMISSIONS.documents;
 
 /** Links to the admin pages that exist today (modules 02, 03, 05, 07 to 14). */
 export const ADMIN_NAV: NavGroup[] = [
@@ -282,6 +283,78 @@ export const ADMIN_NAV: NavGroup[] = [
         label: 'Governance settings',
         keys: [GV.meetings.view],
         feature: 'governance.meeting_scheduler',
+      },
+    ],
+  },
+  {
+    // Spec 23 section 11.1 (Documents, registers and compliance): each link with its view key and plan key.
+    title: 'Documents and compliance',
+    items: [
+      {
+        href: '/admin/documents/library',
+        label: 'Library',
+        keys: [DC.documents.view],
+        feature: 'documents.folder_repository',
+      },
+      {
+        href: '/admin/documents/packs',
+        label: 'Packs',
+        keys: [DC.documents.edit],
+        feature: 'documents.handover_pack',
+      },
+      {
+        href: '/admin/certificates',
+        label: 'Certificates',
+        keys: [DC.certificates.view],
+        feature: 'documents.certificate_desk',
+      },
+      {
+        href: '/admin/registers/members',
+        label: 'Register of members',
+        keys: [DC.registers.view],
+        feature: 'documents.statutory_registers',
+      },
+      {
+        href: '/admin/registers/share-certificates',
+        label: 'Share certificates',
+        keys: [DC.registers.view],
+        feature: 'documents.statutory_registers',
+      },
+      {
+        href: '/admin/registers/nominations',
+        label: 'Nominations',
+        keys: [DC.registers.view],
+        feature: 'documents.statutory_registers',
+      },
+      {
+        href: '/admin/rules',
+        label: 'Rule book',
+        keys: [DC.rules.view],
+        feature: 'documents.rule_book_and_fines',
+      },
+      {
+        href: '/admin/rules/violations',
+        label: 'Violations',
+        keys: [DC.rules.view],
+        feature: 'documents.rule_book_and_fines',
+      },
+      {
+        href: '/admin/compliance',
+        label: 'Compliance calendar',
+        keys: [DC.compliance.view],
+        feature: 'documents.compliance_calendar',
+      },
+      {
+        href: '/admin/settings/certificates',
+        label: 'Certificate settings',
+        keys: [DC.certificates.view],
+        feature: 'documents.certificate_desk',
+      },
+      {
+        href: '/admin/settings/documents',
+        label: 'Documents settings',
+        keys: [DC.documents.view, DC.rules.view, DC.compliance.view],
+        feature: 'documents.folder_repository',
       },
     ],
   },
