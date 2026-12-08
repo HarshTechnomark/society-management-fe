@@ -4,6 +4,7 @@ import { ToastProvider } from '@/components/ui/Toast';
 import { setMe } from '@/lib/auth';
 import { err, mockApi, navigationMock, ok, resetAll, sampleMe } from '@/test/helpers';
 import { dashboard } from '@/test/opsFixtures';
+import { platformTrendRaw } from '@/test/reportsFixtures';
 import { DashboardScreen } from './dashboard/DashboardScreen';
 import userEvent from '@testing-library/user-event';
 
@@ -39,6 +40,7 @@ function renderIt(
     }),
     'GET /platform/health/summary': ok(health),
     'GET /platform/plans': ok([{ code: 'PREMIUM', name: 'Premium', activeSubscriptions: 12 }]),
+    'GET /platform/kpis/trend': ok(platformTrendRaw()),
     ...routes,
   });
   render(
@@ -99,5 +101,13 @@ describe('Dashboard (11.1)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Nudge' }));
     expect(await screen.findByText('Reminder sent.')).toBeInTheDocument();
     expect(api.last('POST', '/platform/societies/9/nudge')).toBeTruthy();
+  });
+
+  it('shows the module 24 KPI trend cards (8.10)', async () => {
+    const api = renderIt();
+    const trends = await screen.findByTestId('platform-kpi-trends');
+    expect(within(trends).getByRole('heading', { name: 'Active societies trend' })).toBeInTheDocument();
+    expect(within(trends).getByRole('heading', { name: 'MRR trend' })).toBeInTheDocument();
+    expect(api.calls.filter(c => c.path === '/platform/kpis/trend')).toHaveLength(2);
   });
 });

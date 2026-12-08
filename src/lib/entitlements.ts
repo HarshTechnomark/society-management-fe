@@ -29,7 +29,7 @@ export const entitlementsStore = {
 export function loadEntitlements(force = false): Promise<Entitlements | null> {
   if (current && !force) return Promise.resolve(current);
   loading ??= subscriptionsService
-    .entitlements({ activity: false })
+    .entitlements({ activity: false, fresh: force })
     .then(e => {
       entitlementsStore.set(e);
       return e;

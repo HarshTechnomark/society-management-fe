@@ -452,6 +452,13 @@ describe('Notification helpers', () => {
     expect(residentLink('/settings/notifications')).toBe('/resident/notification-settings');
     expect(residentLink(null)).toBeNull();
     expect(linkFor('PLATFORM', '/reports/exports')).toBe('/reports/exports');
+    // Module 24: export, delivery and schedule notifications open the Reports hub.
+    expect(adminLink('/reports/exports/rx_abc-1')).toBe('/admin/reports?export=rx_abc-1');
+    expect(adminLink('/reports/exports')).toBe('/admin/reports');
+    expect(adminLink('/reports/schedules')).toBe('/admin/reports?tab=scheduled');
+    expect(adminLink('/reports/schedules/7')).toBe('/admin/reports?tab=scheduled');
+    expect(adminLink('/reports?tab=scheduled')).toBe('/admin/reports?tab=scheduled');
+    expect(adminLink('/reports/checks')).toBe('/admin/reports/checks');
     expect(linkFor('PLATFORM', 'https://elsewhere.in')).toBeNull();
     expect(linkFor('RESIDENT', 'https://elsewhere.in')).toBeNull();
   });

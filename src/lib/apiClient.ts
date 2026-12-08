@@ -58,6 +58,8 @@ export interface Options {
   idempotencyKey?: string;
   /** Return the body as a Blob (CSV and file downloads) instead of reading the JSON envelope. */
   raw?: boolean;
+  /** Bypass the browser HTTP cache (forced reloads of responses the API marks `max-age`). */
+  fresh?: boolean;
 }
 
 export interface Pagination {
@@ -140,6 +142,7 @@ async function send(path: string, opts: Options): Promise<Envelope | null> {
       headers,
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
       signal: opts.signal,
+      ...(opts.fresh ? { cache: 'no-cache' as const } : {}),
     });
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e;

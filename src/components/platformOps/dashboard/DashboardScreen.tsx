@@ -20,6 +20,7 @@ import type { ActivityItem, DashboardData, HealthSummary } from '@/types/platfor
 import { LivePill, opsError, timeAgo } from '../format';
 import { usePolling } from '../usePolling';
 import { BarChart, Donut, LineChart } from './Charts';
+import { PlatformKpiTrendCard } from '@/components/reports/platform/PlatformKpiTrendCard';
 
 type Period = '7' | '30' | '90';
 
@@ -64,6 +65,8 @@ export function DashboardScreen() {
   const toast = useToast();
   const [period, setPeriod] = useState<Period>('30');
   const canAdd = usePermission(PERMISSIONS.platform.societies.create);
+  // Module 24 (spec 8.10): daily KPI snapshot trends.
+  const canTrends = usePermission(PERMISSIONS.platform.dashboard.view);
   const dash = useLoad(() => svc.dashboard(period), period);
   const health = usePolling<HealthSummary>(() => svc.healthSummary(), 30_000);
   const feed = usePolling<ActivityItem[]>(() => svc.activity(), 30_000);
@@ -216,6 +219,13 @@ export function DashboardScreen() {
               </dl>
             )}
           </Card>
+
+          {canTrends && (
+            <div data-testid="platform-kpi-trends" className="mt-4 grid gap-4 min-[900px]:grid-cols-2">
+              <PlatformKpiTrendCard kpiKey="platform.active_societies" />
+              <PlatformKpiTrendCard kpiKey="platform.mrr_paise" />
+            </div>
+          )}
 
           {d && (
             <div className="mt-4 grid gap-4 min-[900px]:grid-cols-2">

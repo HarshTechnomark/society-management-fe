@@ -50,6 +50,23 @@ const DC = PERMISSIONS.documents;
 /** Links to the admin pages that exist today (modules 02, 03, 05, 07 to 14). */
 export const ADMIN_NAV: NavGroup[] = [
   {
+    // Spec 24 section 11: Today (every plan, the admin landing) and Reports (any report set in the plan).
+    title: 'Overview',
+    items: [
+      { href: '/admin/today', label: 'Today', keys: [PERMISSIONS.dashboard.today.view] },
+      {
+        href: '/admin/reports',
+        label: 'Reports',
+        keys: [PERMISSIONS.reports.reports.view],
+        anyFeature: [
+          'reports.standard_finance_reports',
+          'reports.standard_operations_reports',
+          'reports.standard_security_reports',
+        ],
+      },
+    ],
+  },
+  {
     title: 'Approvals',
     items: [
       // Makers who only submit still reach "Submitted by me".

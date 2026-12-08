@@ -192,7 +192,8 @@ export const subscriptionsService = {
 
   // society
   subscription: () => api<SubscriptionSummary>('/subscription'),
-  entitlements: (opts: { activity?: boolean } = {}) => api<Entitlements>('/subscription/entitlements', opts),
+  entitlements: (opts: { activity?: boolean; fresh?: boolean } = {}) =>
+    api<Entitlements>('/subscription/entitlements', opts),
   usage: () => api<{ items: UsageItem[] }>('/subscription/usage'),
   societyPlans: (billingCycle: BillingCycle = 'MONTHLY') =>
     api<PlansForSociety | PlansForSociety['items']>('/subscription/plans', { query: { billingCycle } }),

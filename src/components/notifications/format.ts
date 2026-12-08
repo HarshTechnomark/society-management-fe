@@ -91,6 +91,10 @@ const DOCS_DRAWER_LINK =
 const ME_DOCS_LINK =
   /^\/me\/(certificates|membership|rule-book|violations|society-documents)(?:\/(\d+))?\/?$/;
 
+/** Module 24: `/reports/exports/<jobId>` (job ids are strings such as `rx_01JB3K9X7QH2`). */
+const REPORTS_EXPORT_LINK = /^\/reports\/exports\/([A-Za-z0-9_-]+)\/?$/;
+const REPORTS_SCHEDULES_LINK = /^\/reports(?:\/schedules(?:\/\d+)?\/?|\/?\?tab=scheduled)$/;
+
 function documentsAdminLink(deepLink: string): string | null {
   const m = DOCS_DRAWER_LINK.exec(deepLink);
   if (!m) return null;
@@ -133,6 +137,15 @@ export const adminLink = (deepLink: string | null): string | null => {
   if (gv) return gv;
   const dc = documentsAdminLink(deepLink);
   if (dc) return dc;
+  // Module 24 spec 10: export ready / failed and scheduled delivery open "My exports" on the Reports hub;
+  // `/reports/checks` and `/reports/<key>` fall through to `/admin/reports/…` as sent.
+  const rx = REPORTS_EXPORT_LINK.exec(deepLink);
+  if (rx) return `/admin/reports?export=${encodeURIComponent(rx[1])}`;
+  // Schedule failed / auto-paused open the Scheduled tab of the hub.
+  if (REPORTS_SCHEDULES_LINK.test(deepLink)) return '/admin/reports?tab=scheduled';
+  // An export link without its job id (older notifications) opens "My exports" on the hub.
+  if (/^\/reports\/exports\/?$/.test(deepLink)) return '/admin/reports';
+  if (deepLink === '/today') return '/admin/today';
   return deepLink === '/admin' || deepLink.startsWith('/admin/')
     ? deepLink
     : `/admin${deepLink.startsWith('/') ? '' : '/'}${deepLink}`;
