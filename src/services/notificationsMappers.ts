@@ -23,6 +23,7 @@ export function mapItem(raw: unknown): NotificationItem {
     title: str(r.title),
     body: str(r.body),
     deepLink: strOrNull(r.deepLink),
+    app: r.app === 'ADMIN' || r.app === 'GATE' || r.app === 'WORK' ? r.app : null,
     readAt: strOrNull(r.readAt),
     createdAt: str(r.createdAt),
   };

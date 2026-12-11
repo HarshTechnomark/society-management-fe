@@ -5,7 +5,7 @@ import { err, futureIso, mockApi, navigationMock, ok, resetAll, router, search }
 import { signInAs } from '@/test/residentsHelpers';
 import { ToastProvider } from '@/components/ui/Toast';
 import { todayIST } from '@/lib/indiaDate';
-import { visibleResidentNav } from '@/components/residents/app/ResidentNav';
+import { visibleDestinations as visibleResidentNav } from '@/components/resident/destinations';
 import { sampleMe } from '@/test/helpers';
 import {
   mapAvailability,
@@ -362,9 +362,9 @@ describe('resident nav', () => {
     const hrefs = (p: string[]) =>
       visibleResidentNav(sampleMe({ permissions: p, features: FEATURES })).map(i => i.href);
     expect(hrefs(['resident.amenities.view'])).toEqual(
-      expect.arrayContaining(['/resident/amenities', '/resident/bookings']),
+      expect.arrayContaining(['/resident/community/amenities', '/resident/community/bookings']),
     );
-    expect(hrefs(['resident.home.view'])).not.toContain('/resident/amenities');
+    expect(hrefs(['resident.home.view'])).not.toContain('/resident/community/amenities');
   });
 });
 

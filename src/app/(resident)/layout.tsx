@@ -1,13 +1,24 @@
+import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { AppGate } from '@/components/auth/AppGate';
 import { EmergencyTakeover } from '@/components/communication/resident/EmergencyTakeover';
-import { ResidentNav } from '@/components/residents/app/ResidentNav';
+import { ResidentShell } from '@/components/resident/shell/ResidentShell';
 
-/** The resident frame (my.societyapp.in): a scrolling row of section links above the page. */
+/** PWA (spec 25 section 11.2): the per-host manifest, home screen icons and the iPhone standalone mode. */
+export const metadata: Metadata = {
+  manifest: '/resident.webmanifest',
+  icons: { icon: '/icons/icon.svg', apple: '/icons/apple-touch-icon.png' },
+  appleWebApp: { capable: true, title: 'SocietyApp', statusBarStyle: 'default' },
+};
+
+/**
+ * The resident app frame (my.societyapp.in, module 25): header, six tabs (phone tab bar, desktop sidebar), banners.
+ * The emergency takeover of module 16 sits above every screen.
+ */
 export default function ResidentLayout({ children }: { children: ReactNode }) {
   return (
     <AppGate app="RESIDENT">
-      <ResidentNav>{children}</ResidentNav>
+      <ResidentShell>{children}</ResidentShell>
       <EmergencyTakeover />
     </AppGate>
   );

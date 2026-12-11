@@ -12,7 +12,7 @@ import {
   vehicleWrite,
   waitlistItem,
 } from '@/test/parkingMeFixtures';
-import { visibleResidentNav } from '@/components/residents/app/ResidentNav';
+import { visibleDestinations as visibleResidentNav } from '@/components/resident/destinations';
 import { ToastProvider } from '@/components/ui/Toast';
 import { configureFileUploader } from '@/lib/fileUpload';
 import { AddVehicleScreen } from './AddVehicleScreen';
@@ -34,8 +34,8 @@ describe('resident Parking menu and plan', () => {
     visibleResidentNav(sampleMe({ permissions: RES_PARKING_PERMS, features })).map(i => i.href);
 
   it('shows Parking only with parking.vehicle_registry in the plan', () => {
-    expect(hrefs([])).not.toContain('/resident/parking');
-    expect(hrefs(['parking.vehicle_registry'])).toContain('/resident/parking');
+    expect(hrefs([])).not.toContain('/resident/profile/parking');
+    expect(hrefs(['parking.vehicle_registry'])).toContain('/resident/profile/parking');
     expect(
       visibleResidentNav(sampleMe({ permissions: [], features: ['parking.vehicle_registry'] })).map(
         i => i.href,

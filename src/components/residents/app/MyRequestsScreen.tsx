@@ -40,25 +40,29 @@ function PayLink({ unitId, children }: { unitId?: number; children: string }) {
 }
 
 const RQ = PERMISSIONS.resident.requests;
-type Sub = 'moves' | 'renovation' | 'transfers';
+export type RequestsSub = 'moves' | 'renovation' | 'transfers';
+type Sub = RequestsSub;
 
-/** Requests (spec 11.2): moves, renovation permits and, for owners, ownership transfers. */
-export function MyRequestsScreen() {
+/**
+ * Requests (spec 11.2): moves, renovation permits and, for owners, ownership transfers. `initial` opens one kind
+ * (module 25 routes `/profile/requests/move|renovation|transfer`).
+ */
+export function MyRequestsScreen({ initial = 'moves' }: { initial?: RequestsSub } = {}) {
   return (
     <Gate view={RQ.view} title="Requests">
-      <Inner />
+      <Inner initial={initial} />
     </Gate>
   );
 }
 
-function Inner() {
+function Inner({ initial }: { initial: Sub }) {
   const house = useLoad(() => residentsService.household(), 'h');
   const moveIn = useFeature('residents.move_in_workflow');
   const moveOut = useFeature('residents.move_out_workflow');
   const moveOn = moveIn || moveOut;
   const permitOn = useFeature('residents.renovation_permits');
   const transferOn = useFeature('residents.ownership_transfer');
-  const [sub, setSub] = useState<Sub>('moves');
+  const [sub, setSub] = useState<Sub>(initial);
   const units = (house.data?.units ?? []).map(u => ({ unitId: u.unitId, unitLabel: u.unitLabel }));
   const owned = (house.data?.units ?? [])
     .filter(u => u.myRelation === 'OWNER' || u.myRelation === 'CO_OWNER')

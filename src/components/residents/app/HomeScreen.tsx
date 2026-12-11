@@ -144,7 +144,12 @@ function UnitCard({ unit: u, onChanged }: { unit: HouseholdUnit; onChanged: () =
             className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] py-2.5 text-[14px] last:border-0"
           >
             <span className="min-w-0">
-              <strong>{p.name}</strong>
+              <Link
+                className="font-bold underline-offset-2 hover:underline"
+                href={`/resident/profile/home/members/${p.linkId}`}
+              >
+                {p.name}
+              </Link>
               <span className="block text-[12.5px] text-muted">
                 {p.relation === 'FAMILY' && p.familyRelation
                   ? FAMILY_LABEL[p.familyRelation]

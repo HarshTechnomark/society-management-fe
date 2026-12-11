@@ -2,8 +2,8 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { err, mockApi, navigationMock, ok, resetAll, router, sampleMe } from '@/test/helpers';
-import { setMe } from '@/lib/auth';
-import { markSignedIn } from '@/lib/apiClient';
+import { getMe, setMe } from '@/lib/auth';
+import { api, configureApiClient, markSignedIn } from '@/lib/apiClient';
 import { AppGate } from './AppGate';
 
 vi.mock('next/navigation', () => navigationMock());
@@ -91,12 +91,88 @@ describe('AppGate on the single sign-in address', () => {
 });
 
 describe('AppGate on a role address', () => {
-  it('does nothing: the host already picked the app', async () => {
-    vi.stubEnv('NEXT_PUBLIC_CLIENT_APP', 'ADMIN');
-    const api = mockApi({});
-    render(page('ADMIN'));
+  beforeEach(() => vi.stubEnv('NEXT_PUBLIC_CLIENT_APP', 'RESIDENT'));
+  afterEach(() => Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => true }));
+
+  it('renders at once and stays for a signed-in person', async () => {
+    setMe(sessionOf('RESIDENT'));
+    mockApi({});
+    render(page('RESIDENT'));
     expect(await screen.findByText('inside')).toBeInTheDocument();
-    expect(api.fn).not.toHaveBeenCalled();
+    await new Promise(r => setTimeout(r, 10));
     expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('sends a signed-out visitor (401) to the sign-in page with next (bug B: no endless Loading)', async () => {
+    window.history.replaceState(null, '', '/pay/invoices');
+    mockApi({ 'GET /auth/me': err(401, 'UNAUTHENTICATED') });
+    render(page('RESIDENT'));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/login?next=%2Fpay%2Finvoices'));
+  });
+
+  it('sends a signed-out QR sticker scan to sign-in and back to the sticker (re-check J)', async () => {
+    window.history.replaceState(null, '', '/q/rzWeD7U1pt0t');
+    mockApi({ 'GET /auth/me': err(401, 'UNAUTHENTICATED') });
+    render(page('RESIDENT'));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/login?next=%2Fq%2FrzWeD7U1pt0t'));
+  });
+
+  it('one redirect only: a later 401 of the shell does not wrap the sign-in address (re-check H)', async () => {
+    window.history.replaceState(null, '', '/today');
+    const redirect = vi.fn();
+    configureApiClient({ redirect });
+    mockApi({
+      'GET /auth/me': err(401, 'UNAUTHENTICATED'),
+      'GET /platform-announcements': err(401, 'UNAUTHENTICATED'),
+      'POST /auth/refresh': err(401, 'UNAUTHENTICATED'),
+    });
+    render(page('ADMIN'));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/login?next=%2Ftoday'));
+    await expect(api('/platform-announcements')).rejects.toMatchObject({ status: 401 });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it('offline start: uses the last-known session (no token) instead of an endless skeleton', async () => {
+    const me = sessionOf('RESIDENT');
+    me.user.name = 'Sai Reddy';
+    setMe(me); // stores the summary
+    const saved = localStorage.getItem('sa_session_summary')!;
+    expect(saved).not.toMatch(/mobile|email|token/i);
+    resetAll();
+    localStorage.setItem('sa_session_summary', saved);
+    Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => false });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('Failed to fetch');
+      }),
+    );
+    render(page('RESIDENT'));
+    await waitFor(() => expect(getMe()?.offline).toBe(true));
+    expect(getMe()).toMatchObject({ activeSocietyId: 1, user: { id: 101, name: 'Sai Reddy', mobile: null } });
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('offline with no last-known session: the offline page', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign, pathname: '/resident', search: '' });
+    Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => false });
+    mockApi({});
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('Failed to fetch');
+      }),
+    );
+    render(page('RESIDENT'));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/offline.html'));
+    vi.unstubAllGlobals();
+  });
+
+  it('signing out clears the last-known session', () => {
+    setMe(sessionOf('RESIDENT'));
+    expect(localStorage.getItem('sa_session_summary')).not.toBeNull();
+    setMe(null);
+    expect(localStorage.getItem('sa_session_summary')).toBeNull();
   });
 });

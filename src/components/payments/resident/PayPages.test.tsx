@@ -2,10 +2,18 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { err, mockApi, navigationMock, ok, resetAll, router, search } from '@/test/helpers';
-import { visibleResidentNav } from '@/components/residents/app/ResidentNav';
+import { visibleDestinations as visibleResidentNav } from '@/components/resident/destinations';
 import { ToastProvider } from '@/components/ui/Toast';
 import { getMe } from '@/lib/auth';
-import { PAY_PERMS, collectionRaw, duesRaw, paidOrderRaw, paymentRaw } from '@/test/paymentsResidentFixtures';
+import {
+  PAY_PERMS,
+  collectionRaw,
+  duesRaw,
+  fakeOrderRaw,
+  paidOrderRaw,
+  paymentRaw,
+} from '@/test/paymentsResidentFixtures';
+import { paymentsResidentService } from '@/services/paymentsResident.service';
 import { signInAs } from '@/test/residentsHelpers';
 import { AdvanceScreen } from './AdvanceScreen';
 import { CollectionDetailScreen } from './CollectionDetailScreen';
@@ -47,6 +55,61 @@ describe('Status page', () => {
     expect(await screen.findByRole('heading', { name: 'Confirming your payment' })).toBeInTheDocument();
     expect(screen.queryByText(/did not go through/i)).toBeNull();
     expect(await screen.findByRole('heading', { name: 'Payment received' })).toBeInTheDocument();
+  });
+
+  it('"Continue payment" reopens the test checkout of an order made in this tab', async () => {
+    const future = new Date(Date.now() + 10 * 60_000).toISOString();
+    const api = show(<PayStatusScreen orderId={4412} pollMs={600_000} maxPollMs={900_000} />, {
+      'POST /me/payables/payment-orders': ok(fakeOrderRaw({ expiresAt: future })),
+      'GET /me/payment-orders/4412': [
+        ok({ orderId: 4412, status: 'ATTEMPTED', payment: null }),
+        ok(paidOrderRaw()),
+      ],
+      'POST /dev/payments/order_fake1/pay': ok({ gatewayPaymentId: 'pay_ok12345', status: 'captured' }),
+      'POST /me/payables/payment-orders/4412/verify': ok(paidOrderRaw()),
+    });
+    await paymentsResidentService.createOrder({
+      unitId: 312,
+      allocationMode: 'SELECTED',
+      items: [{ type: 'INVOICE', id: 87, amountPaise: 120000 }],
+      payListVersion: 'a'.repeat(64),
+      device: 'PHONE',
+    } as never);
+    await screen.findByRole('heading', { name: 'Confirming your payment' });
+    await userEvent.click(screen.getByRole('button', { name: 'Continue payment' }));
+    await userEvent.click(
+      within(screen.getByTestId('resume-checkout')).getByRole('button', { name: /Pay \(success\)/ }),
+    );
+    await waitFor(() =>
+      expect(api.last('POST', '/me/payables/payment-orders/4412/verify')?.body).toEqual({
+        gatewayPaymentId: 'pay_ok12345',
+      }),
+    );
+    expect(await screen.findByRole('heading', { name: 'Payment received' })).toBeInTheDocument();
+  });
+
+  it('has no "Continue payment" when there is nothing to open (fake gateway on a production build)', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    try {
+      const future = new Date(Date.now() + 10 * 60_000).toISOString();
+      show(<PayStatusScreen orderId={4412} pollMs={600_000} maxPollMs={900_000} />, {
+        'POST /me/payables/payment-orders': ok(fakeOrderRaw({ expiresAt: future })),
+        'GET /me/payment-orders/4412': ok({ orderId: 4412, status: 'ATTEMPTED', payment: null }),
+      });
+      await paymentsResidentService.createOrder({ unitId: 312 } as never);
+      await screen.findByRole('heading', { name: 'Confirming your payment' });
+      expect(screen.queryByRole('button', { name: 'Continue payment' })).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('has no "Continue payment" for an order this tab did not create', async () => {
+    show(<PayStatusScreen orderId={4413} pollMs={10} maxPollMs={5000} />, {
+      'GET /me/payment-orders/4413': ok({ orderId: 4413, status: 'CREATED', payment: null }),
+    });
+    await screen.findByRole('heading', { name: 'Confirming your payment' });
+    expect(screen.queryByRole('button', { name: 'Continue payment' })).toBeNull();
   });
 
   it('offers a way back to Pay while an order is still pending', async () => {

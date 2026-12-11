@@ -12,7 +12,7 @@ import {
   quorumRaw,
 } from '@/test/governanceFixtures';
 import { ADMIN_NAV, activeHref, visibleAdminNav } from '@/components/setup/AdminNav';
-import { RESIDENT_NAV } from '@/components/residents/app/ResidentNav';
+import { RESIDENT_DESTINATIONS as RESIDENT_NAV } from '@/components/resident/destinations';
 import { adminLink, residentLink } from '@/components/notifications/format';
 import { ApiError } from '@/lib/apiClient';
 import {
@@ -227,16 +227,16 @@ describe('nav entries and deep links', () => {
 
   it('has the resident entries behind `resident.polls.view` and their plan keys', () => {
     const byHref = (h: string) => RESIDENT_NAV.find(i => i.href === h);
-    expect(byHref('/resident/governance')).toMatchObject({
+    expect(byHref('/resident/community/governance')).toMatchObject({
       keys: ['resident.polls.view'],
       feature: 'governance.governance_timeline',
     });
-    expect(byHref('/resident/meetings')?.feature).toBe('governance.meeting_scheduler');
-    expect(byHref('/resident/polls')).toMatchObject({
+    expect(byHref('/resident/community/meetings')?.feature).toBe('governance.meeting_scheduler');
+    expect(byHref('/resident/community/polls')).toMatchObject({
       label: 'Polls and votes',
       feature: 'governance.polls_engine',
     });
-    expect(byHref('/resident/elections')?.feature).toBe('governance.society_elections');
+    expect(byHref('/resident/community/elections')?.feature).toBe('governance.society_elections');
   });
 
   it('maps the module 22 notification deep links', () => {
@@ -258,17 +258,19 @@ describe('nav entries and deep links', () => {
     expect(adminLink('/governance/action-items/610')).toBe('/admin/governance/action-items?open=610');
     expect(adminLink('/governance/polls/55')).toBe('/admin/governance/polls/55');
     expect(adminLink('/governance/elections/12')).toBe('/admin/governance/elections/12');
-    expect(residentLink('/me/meetings/41')).toBe('/resident/meetings/41');
-    expect(residentLink('/meetings/41')).toBe('/resident/meetings/41');
-    expect(residentLink('/me/polls/55')).toBe('/resident/polls/55');
-    expect(residentLink('/me/polls')).toBe('/resident/polls');
-    expect(residentLink('/me/elections/12')).toBe('/resident/elections/12');
-    expect(residentLink('/me/elections/12/nominations/301/consent')).toBe('/resident/elections/12?open=301');
-    expect(residentLink('/me/governance/home')).toBe('/resident/governance');
-    expect(residentLink('/me/action-items')).toBe('/resident/governance');
-    expect(residentLink('/resolutions/71')).toBe('/resident/governance');
+    expect(residentLink('/me/meetings/41')).toBe('/resident/community/meetings/41');
+    expect(residentLink('/meetings/41')).toBe('/resident/community/meetings/41');
+    expect(residentLink('/me/polls/55')).toBe('/resident/community/polls/55');
+    expect(residentLink('/me/polls')).toBe('/resident/community/polls');
+    expect(residentLink('/me/elections/12')).toBe('/resident/community/elections/12');
+    expect(residentLink('/me/elections/12/nominations/301/consent')).toBe(
+      '/resident/community/elections/12?open=301',
+    );
+    expect(residentLink('/me/governance/home')).toBe('/resident/community/governance');
+    expect(residentLink('/me/action-items')).toBe('/resident/community/governance');
+    expect(residentLink('/resolutions/71')).toBe('/resident/community/governance');
     // Earlier modules keep their links.
-    expect(residentLink('/notices/12')).toBe('/resident/notices/12');
+    expect(residentLink('/notices/12')).toBe('/resident/community/notices/12');
     expect(adminLink('/vendors/bills/207')).toBe('/admin/vendors?tab=bills&open=207');
   });
 });

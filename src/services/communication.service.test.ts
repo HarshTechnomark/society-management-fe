@@ -244,13 +244,25 @@ describe('notifications, preferences and push', () => {
   it('lists the inbox with strict keys and reads the unread count', async () => {
     const api = mockApi({
       'GET /notifications': {
-        data: [notificationRaw()],
+        data: [
+          notificationRaw(),
+          notificationRaw({ id: 2, app: 'ADMIN' }),
+          notificationRaw({ id: 3, app: 'X' }),
+        ],
         extra: { pagination: pagination(12, 1), unreadCount: 3 },
       },
       'GET /notifications/unread-count': ok({ count: 3 }),
     });
     const r = await notificationsService.list({ unread: true, limit: 15, bogus: 1 } as never);
-    expect(r.items[0]).toMatchObject({ id: 77120, tone: 'warn', deepLink: '/approvals/77', readAt: null });
+    expect(r.items[0]).toMatchObject({
+      id: 77120,
+      tone: 'warn',
+      deepLink: '/approvals/77',
+      readAt: null,
+      app: null,
+    });
+    // `app` names the app of the link (ADMIN / GATE / WORK); anything else is read as null
+    expect(r.items.map(i => i.app)).toEqual([null, 'ADMIN', null]);
     expect([...url(api).searchParams.keys()].sort()).toEqual(['limit', 'unread']);
     expect(r.unreadCount).toBe(3);
     expect(r.total).toBe(12);

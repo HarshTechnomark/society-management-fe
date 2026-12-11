@@ -4,7 +4,7 @@ import { mockApi, navigationMock, resetAll, sampleMe, search } from '@/test/help
 import { signInAs } from '@/test/residentsHelpers';
 import { STAFF_ADMIN, STAFF_PREMIUM, STAFF_STANDARD } from '@/test/staffFixtures';
 import { ADMIN_NAV, visibleAdminNav } from '@/components/setup/AdminNav';
-import { RESIDENT_NAV } from '@/components/residents/app/ResidentNav';
+import { RESIDENT_DESTINATIONS as RESIDENT_NAV } from '@/components/resident/destinations';
 import { adminLink, residentLink } from '@/components/notifications/format';
 import { ApiError } from '@/lib/apiClient';
 import {
@@ -103,11 +103,11 @@ describe('nav entries', () => {
   });
   it('maps the module 20 notification deep links', () => {
     expect(adminLink('/staff?tab=leave')).toBe('/admin/staff?tab=leave');
-    expect(residentLink('/me/daily-help')).toBe('/resident/daily-help');
-    expect(residentLink('/me/daily-help/9101')).toBe('/resident/daily-help/9101');
+    expect(residentLink('/me/daily-help')).toBe('/resident/visitors/help');
+    expect(residentLink('/me/daily-help/9101')).toBe('/resident/visitors/help/9101');
   });
   it('has the resident Daily help entry', () => {
-    expect(RESIDENT_NAV.find(i => i.href === '/resident/daily-help')).toMatchObject({
+    expect(RESIDENT_NAV.find(i => i.href === '/resident/visitors/help')).toMatchObject({
       feature: 'staff.multi_flat_help_linking',
     });
   });

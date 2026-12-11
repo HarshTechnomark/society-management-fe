@@ -8,6 +8,9 @@ import { Textarea } from '@/components/ui/Textarea';
 import { useToast } from '@/components/ui/Toast';
 import { cx } from '@/components/ui/cx';
 import { useLoad } from '@/hooks/useLoad';
+import { t as tr } from '@/lib/i18n';
+import { sendOrQueue } from '@/lib/resident/pwa/outbox';
+import { requestPushPrompt } from '@/lib/resident/pwa/push';
 import { helpdeskResidentService as svc } from '@/services/helpdeskResident.service';
 import type {
   Audience,
@@ -22,6 +25,8 @@ import { URGENCY_LABEL, helpError, isSimilarError, statusLabel } from './format'
 
 const URGENCIES: Urgency[] = ['NORMAL', 'URGENT', 'EMERGENCY'];
 
+const offlineNow = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+
 /**
  * Report a building issue (spec 11.6, 11.7, 8.10, 8.11). One form for the resident (`me`), the guard (`gate`)
  * and staff (`work`): the similar-issues panel appears before sending, with "Me too" for residents only.
@@ -31,11 +36,14 @@ export function BuildingIssueForm({
   qr,
   qrToken,
   onReported,
+  onQueued,
 }: {
   audience: Audience;
   qr?: QrLocation | null;
   qrToken?: string;
   onReported: (r: IssueReported) => void;
+  /** Resident app: offline, the report waits in the outbox and this is called (module 25 spec 11.2). */
+  onQueued?: () => void;
 }) {
   const toast = useToast();
   const cats = useLoad(() => svc.categories('BUILDING', audience), `cats-${audience}`);
@@ -84,6 +92,10 @@ export function BuildingIssueForm({
       e.reason = 'Say in at least 10 characters how this is different.';
     setErrors(e);
     if (Object.keys(e).length > 0 || nodeId === null || categoryId === null) return;
+    if (onQueued && files.length > 0 && offlineNow()) {
+      setProblem(tr('errors.OFFLINE_PHOTOS'));
+      return;
+    }
     setBusy(true);
     setProblem(null);
     try {
@@ -99,7 +111,32 @@ export function BuildingIssueForm({
         ...(fileIds.length > 0 ? { fileIds } : {}),
       };
       let result: IssueReported;
-      if (audience === 'me') {
+      if (audience === 'me' && onQueued) {
+        const sent = await sendOrQueue(
+          {
+            kind: 'BUILDING_ISSUE',
+            path: '/me/building-issues',
+            body,
+            label: qr?.location.pathLabel ?? (description.trim() || 'Building issue'),
+            fileIds,
+          },
+          key => svc.reportIssueResident(body, key),
+        );
+        if (sent.queued) {
+          toast.show(tr('pwa.outbox.queued'));
+          onQueued();
+          return;
+        }
+        const t = sent.result;
+        result = {
+          id: t.id,
+          ticketNo: t.ticketNo,
+          status: t.status,
+          priority: t.priority,
+          affectedUnitCount: t.affectedUnitCount,
+          message: '',
+        };
+      } else if (audience === 'me') {
         const t = await svc.reportIssueResident(body);
         result = {
           id: t.id,
@@ -117,7 +154,10 @@ export function BuildingIssueForm({
           ? `Issue reported. ${result.affectedUnitCount} flats will get updates.`
           : 'Issue reported.';
       // Field screens show their own banner; only the resident app (which leaves the page) needs the toast.
-      if (audience === 'me') toast.show(result.message);
+      if (audience === 'me') {
+        toast.show(result.message);
+        void requestPushPrompt('TICKET');
+      }
       onReported(result);
     } catch (err) {
       if (isSimilarError(err)) {

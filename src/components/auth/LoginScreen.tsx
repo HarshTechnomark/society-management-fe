@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
@@ -13,7 +13,8 @@ import { useLock } from './useLock';
 import { useSignInResult } from './useSignIn';
 import { ApiError } from '@/lib/apiClient';
 import { authErrorMessage, lockMessage, lockSeconds } from '@/lib/authErrors';
-import { flow, readRememberedEmail, writeRememberedEmail } from '@/lib/authFlow';
+import { getMe, landingPath, loadMe, readSessionSummary } from '@/lib/auth';
+import { flow, readRememberedEmail, safeNext, writeRememberedEmail } from '@/lib/authFlow';
 import { allowsMobileLogin, allowsPasskey, allowsPasswordLogin, useClientApp } from '@/lib/clientApp';
 import { getAssertion, passkeysSupported } from '@/lib/webauthn';
 import { useHydrated, useIsUnified } from '@/lib/clientApp';
@@ -33,6 +34,7 @@ const NOTICES: Record<string, ['info' | 'warn' | 'ok', string]> = {
 
 export function LoginScreen() {
   const hydrated = useHydrated();
+  useForwardSignedIn();
   // The form reads localStorage and browser support, so it renders on the client only.
   return hydrated ? (
     <LoginChoice />
@@ -41,6 +43,25 @@ export function LoginScreen() {
       <div className="min-h-[320px]" aria-busy="true" />
     </AuthShell>
   );
+}
+
+/** A person already signed in does not see the form again: they go to their app (or to a safe `next`). */
+function useForwardSignedIn() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const next = params.get('next');
+  useEffect(() => {
+    // only a browser with a session summary can be signed in: a first visit makes no API call
+    if (!getMe() && !readSessionSummary()) return;
+    let live = true;
+    void loadMe().then(me => {
+      if (!live || !me || me.offline) return;
+      router.replace(landingPath(me, me.session.clientApp, safeNext(next)));
+    });
+    return () => {
+      live = false;
+    };
+  }, [router, next]);
 }
 
 /** One page for every role on the single sign-in address, the per-app page on a role host. */

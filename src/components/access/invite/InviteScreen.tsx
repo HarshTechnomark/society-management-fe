@@ -10,6 +10,7 @@ import { ApiError, loginUrl } from '@/lib/apiClient';
 import { loadMe, setMe } from '@/lib/auth';
 import { accessControlService } from '@/services/access-control.service';
 import { authService } from '@/services/auth.service';
+import { resetResidentScope } from '@/lib/resident/units';
 import type { Me } from '@/types/auth';
 import type { InvitationPreview } from '@/types/accessControl';
 import { fmtDate } from '../format';
@@ -53,6 +54,24 @@ function go(redirectTo: string) {
   window.location.assign(redirectTo);
 }
 
+/**
+ * Makes the invited society the session's active one (module 25 browser test, bug 1): switch, then read `/auth/me`
+ * back from the server; when the session still has another (or no) society, switch once more and let that error
+ * reach the caller.
+ */
+async function openInvitedSociety(societyId: number): Promise<void> {
+  const switched = await authService.switchSociety(societyId).catch(() => null);
+  if (switched) setMe(switched);
+  const fresh = await authService.me({ recover: false }).catch(() => null);
+  if (fresh?.activeSocietyId === societyId) {
+    setMe(fresh);
+    return;
+  }
+  const again = await authService.switchSociety(societyId);
+  setMe(again);
+  if (again.activeSocietyId !== societyId) throw new Error('SOCIETY_NOT_SELECTED');
+}
+
 /** Spec 11.9: `/invite/[token]`. */
 export function InviteScreen({ token }: { token: string }) {
   const [preview, setPreview] = useState<InvitationPreview | null>(null);
@@ -89,7 +108,19 @@ export function InviteScreen({ token }: { token: string }) {
         window.location.assign(loginUrl(undefined, new URL(r.redirectTo, window.location.origin).pathname));
         return;
       }
-      if (r.societyId) await authService.switchSociety(r.societyId);
+      if (r.societyId) {
+        try {
+          await openInvitedSociety(r.societyId);
+        } catch (e) {
+          setError(
+            `Invitation accepted, but ${preview.societyName} could not be opened yet (${describe(e, preview)}). Sign out and sign in again to open it.`,
+          );
+          setBusy(false);
+          return;
+        }
+      }
+      // nothing of the old session (app-config, flats, plan, offline caches) may survive into the invited society
+      await resetResidentScope();
       go(r.redirectTo);
     } catch (e) {
       setError(describe(e, preview));

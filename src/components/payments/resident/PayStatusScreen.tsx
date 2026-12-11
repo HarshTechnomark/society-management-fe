@@ -4,12 +4,16 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorState } from '@/components/common/ErrorState';
 import { Card, Page } from '@/components/common/PageHead';
+import { CheckoutOptions } from '@/components/payments/CheckoutOptions';
+import { TestPaymentPanel, testPanelAllowed } from '@/components/payments/TestPaymentPanel';
 import { Gate } from '@/components/setup/Gate';
 import { Alert } from '@/components/ui/Alert';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
 import { PERMISSIONS } from '@/constants/permissions';
 import { ApiError } from '@/lib/apiClient';
+import { markFirstPayment } from '@/lib/resident/pwa/install';
+import { requestPushPrompt } from '@/lib/resident/pwa/push';
 import { inr, shortDate } from '@/lib/money';
 import { paymentsResidentService as svc } from '@/services/paymentsResident.service';
 import type { OrderState } from '@/types/paymentsResident';
@@ -44,6 +48,7 @@ function Inner({ orderId, pollMs, maxPollMs }: { orderId: number; pollMs: number
   const [cancelBusy, setCancelBusy] = useState(false);
   const [checking, setChecking] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [resume, setResume] = useState(false);
   const started = useRef(0);
   const router = useRouter();
   // The checkout sends ?failed=1 right after the bank said the attempt failed.
@@ -78,6 +83,13 @@ function Inner({ orderId, pollMs, maxPollMs }: { orderId: number; pollMs: number
       live = false;
     };
   }, [orderId]);
+  // BR-25-18, BR-25-19: a successful payment is a meaningful action (install timing, soft push ask)
+  const paid = order?.status === 'PAID';
+  useEffect(() => {
+    if (!paid) return;
+    markFirstPayment();
+    void requestPushPrompt('PAYMENT');
+  }, [paid]);
   useEffect(() => {
     if (!waiting) return;
     const id = setInterval(() => {
@@ -126,6 +138,26 @@ function Inner({ orderId, pollMs, maxPollMs }: { orderId: number; pollMs: number
     } finally {
       setCancelBusy(false);
     }
+  };
+
+  // "Continue payment": the checkout of an order made in this tab opens again (a closed dialog no longer forces Cancel)
+  const kept = waiting ? svc.rememberedCheckout(orderId) : null;
+  // only when there is something to open: the test panel (not in production) or a real gateway option
+  const remembered =
+    kept &&
+    (kept.checkout.isFake
+      ? testPanelAllowed()
+      : !!(kept.checkout.upiIntentUrl || kept.checkout.qrPayload || kept.checkout.redirectUrl))
+      ? kept
+      : null;
+  const settle = async (gatewayPaymentId: string) => {
+    try {
+      await svc.verify(orderId, gatewayPaymentId);
+    } catch {
+      /* the polling below still settles it from the gateway */
+    }
+    setResume(false);
+    await load(false);
   };
 
   const cancel = async () => {
@@ -268,7 +300,21 @@ function Inner({ orderId, pollMs, maxPollMs }: { orderId: number; pollMs: number
                 {note}
               </p>
             )}
+            {resume && remembered && (
+              <div className="mt-4" data-testid="resume-checkout">
+                {remembered.checkout.isFake && testPanelAllowed() ? (
+                  <TestPaymentPanel
+                    gatewayOrderId={remembered.checkout.gatewayOrderId}
+                    onPaid={settle}
+                    onFailed={id => void settle(id)}
+                  />
+                ) : (
+                  <CheckoutOptions checkout={remembered.checkout} expiresAt={remembered.expiresAt} />
+                )}
+              </div>
+            )}
             <div className="mt-4 flex flex-wrap gap-2">
+              {remembered && !resume && <Button onClick={() => setResume(true)}>Continue payment</Button>}
               <Button variant="glass" loading={checking} onClick={check}>
                 Check again
               </Button>

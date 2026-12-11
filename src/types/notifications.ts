@@ -8,6 +8,11 @@ export interface NotificationItem {
   title: string;
   body: string;
   deepLink: string | null;
+  /**
+   * The app the deep link belongs to (`GET /notifications`, realtime `notification.created`): `ADMIN`, `GATE`, `WORK`,
+   * or null for a link of the person's own app. The resident inbox never reads a non-null one as a resident path.
+   */
+  app: 'ADMIN' | 'GATE' | 'WORK' | null;
   readAt: string | null;
   createdAt: string;
 }

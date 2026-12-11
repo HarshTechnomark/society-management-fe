@@ -12,6 +12,7 @@ import {
   sampleMe,
   search,
 } from '@/test/helpers';
+import { setMe } from '@/lib/auth';
 import { flow } from '@/lib/authFlow';
 import { LoginScreen } from './LoginScreen';
 
@@ -157,5 +158,33 @@ describe('LoginScreen (ADMIN)', () => {
     expect(await mobileBox()).toBeInTheDocument();
     expect(screen.queryByRole('tab')).toBeNull();
     expect(screen.queryByText('Forgot password?')).toBeNull();
+  });
+});
+
+describe('LoginScreen with a session already (re-check K)', () => {
+  it('forwards a signed-in person to their app home', async () => {
+    const me = sampleMe();
+    me.session.clientApp = 'ADMIN';
+    setMe(me);
+    mockApi({ 'GET /auth/me': ok(me) });
+    render(<LoginScreen />);
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/admin'));
+  });
+
+  it('keeps a safe next, never a sign-in page', async () => {
+    const me = sampleMe();
+    me.session.clientApp = 'ADMIN';
+    setMe(me);
+    search.current = new URLSearchParams('next=%2Flogin%3Fnext%3D%252Ftoday');
+    render(<LoginScreen />);
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/today'));
+  });
+
+  it('stays on the form when nobody is signed in', async () => {
+    const api = mockApi({});
+    render(<LoginScreen />);
+    expect(await screen.findByRole('tab', { name: 'Mobile OTP' })).toBeInTheDocument();
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(api.fn).not.toHaveBeenCalled();
   });
 });

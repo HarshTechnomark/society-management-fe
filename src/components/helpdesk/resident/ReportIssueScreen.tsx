@@ -1,5 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { QueuedNotice } from '@/components/resident/pwa/QueuedNotice';
 import { ErrorState } from '@/components/common/ErrorState';
 import { Card, Page, PageHead } from '@/components/common/PageHead';
 import { Gate } from '@/components/setup/Gate';
@@ -32,7 +34,16 @@ export function ReportIssueScreen() {
 
 function ResidentForm() {
   const router = useRouter();
-  return <BuildingIssueForm audience="me" onReported={r => router.push(`/resident/help/${r.id}`)} />;
+  const [queued, setQueued] = useState(false);
+  // offline: stay on this screen with "Waiting to send" (another screen would be the offline page)
+  if (queued) return <QueuedNotice onAnother={() => setQueued(false)} />;
+  return (
+    <BuildingIssueForm
+      audience="me"
+      onReported={r => router.push(`/resident/help/${r.id}`)}
+      onQueued={() => setQueued(true)}
+    />
+  );
 }
 
 /** QR landing (spec 11.6): the form opens with the place filled in; with no QR in the plan the normal form shows. */
@@ -51,6 +62,7 @@ export function QrLandingScreen({ qrToken }: { qrToken: string }) {
 function QrInner({ qrToken }: { qrToken: string }) {
   const router = useRouter();
   const qr = useLoad(() => svc.qr(qrToken), `qr-${qrToken}`);
+  const [queued, setQueued] = useState(false);
   const noPlan = qr.error instanceof ApiError && qr.error.code === 'FEATURE_NOT_IN_PLAN';
   if (qr.loading)
     return (
@@ -72,6 +84,12 @@ function QrInner({ qrToken }: { qrToken: string }) {
         />
       </Card>
     );
+  if (queued)
+    return (
+      <Card>
+        <QueuedNotice onAnother={() => setQueued(false)} />
+      </Card>
+    );
   return (
     <Card>
       {noPlan && <Alert tone="info">QR reporting is not part of your plan. Choose the place yourself.</Alert>}
@@ -80,6 +98,7 @@ function QrInner({ qrToken }: { qrToken: string }) {
         qr={qr.data}
         qrToken={qr.data ? qrToken : undefined}
         onReported={r => router.push(`/resident/help/${r.id}`)}
+        onQueued={() => setQueued(true)}
       />
     </Card>
   );

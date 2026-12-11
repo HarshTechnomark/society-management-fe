@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { Card, Page, PageHead } from '@/components/common/PageHead';
@@ -40,18 +40,27 @@ export function autopayKnown(
   return unitId ? undefined : false;
 }
 
+export interface PayScreenProps {
+  /** The flat to show first (module 25: the active flat of the shell); else `?unitId=`, else the first flat. */
+  unitId?: number | null;
+  /** Why "Pay" is disabled (module 25 BR-25-13: offline); the list still shows. */
+  payDisabledReason?: string | null;
+  /** Extra content under the list (module 25 Pay hub links). */
+  children?: ReactNode;
+}
+
 /** Pay tab (spec 11.3): tick what to pay, edit amounts, one "Pay ₹…" button. */
-export function PayScreen() {
+export function PayScreen(props: PayScreenProps = {}) {
   return (
     <Gate view={PERMISSIONS.resident.payments.view} title="payments">
-      <Inner />
+      <Inner {...props} />
     </Gate>
   );
 }
 
-function Inner() {
+function Inner({ unitId: preferredUnit, payDisabledReason = null, children }: PayScreenProps) {
   const params = useSearchParams();
-  const wantUnit = Number(params.get('unitId')) || 0;
+  const wantUnit = Number(params.get('unitId')) || preferredUnit || 0;
   const invoiceId = Number(params.get('invoiceId')) || 0;
   const requestId = Number(params.get('requestId')) || 0;
   const dues = useLoad(() => billingResidentService.dues(), 'dues');
@@ -128,6 +137,7 @@ function Inner() {
               payables={pay.data}
               invoiceId={invoiceId}
               requestId={requestId}
+              payDisabledReason={payDisabledReason}
               onChanged={() => {
                 setNotice(
                   'Your dues changed while you were choosing. The list is updated; check it and pay again.',
@@ -138,6 +148,7 @@ function Inner() {
           )}
         </>
       )}
+      {children}
     </Page>
   );
 }
@@ -146,11 +157,13 @@ function PayList({
   payables,
   invoiceId,
   requestId,
+  payDisabledReason = null,
   onChanged,
 }: {
   payables: Payables;
   invoiceId: number;
   requestId: number;
+  payDisabledReason?: string | null;
   onChanged: () => void;
 }) {
   const canPay = usePermission(PERMISSIONS.resident.payments.create);
@@ -311,11 +324,14 @@ function PayList({
         <div className="mt-3 flex flex-wrap gap-2">
           {canPay && (
             <Button
-              disabled={total <= 0 || hasError || !payables.gatewayReady}
+              disabled={total <= 0 || hasError || !payables.gatewayReady || !!payDisabledReason}
               onClick={() => setSheet('pay')}
             >
               Pay {inr(total)}
             </Button>
+          )}
+          {payDisabledReason && (
+            <span className="self-center text-[13px] font-semibold text-warn">{payDisabledReason}</span>
           )}
           <Button variant="glass" onClick={() => setSheet('offline')}>
             Pay offline

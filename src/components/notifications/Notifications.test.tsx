@@ -290,7 +290,7 @@ describe('Inbox in the resident and platform apps', () => {
     expect(await screen.findByText('3 unread')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Inbox' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Approval needed/ }));
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/resident/notices/12'));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/resident/community/notices/12'));
     expect(api.last('POST', '/notifications/77120/read')).toBeTruthy();
   });
   it('writes the relative time once ("ago" is not doubled)', async () => {
@@ -446,11 +446,14 @@ describe('Notification helpers', () => {
     expect(adminLink('/notices/12')).toBe('/admin/notices?open=12');
     expect(adminLink('/emergency/3')).toBe('/admin/emergency');
     expect(adminLink('/settings/notifications')).toBe('/admin/settings/notifications');
-    expect(residentLink('/notices/12')).toBe('/resident/notices/12');
-    expect(residentLink('/surveys/3')).toBe('/resident/surveys/3');
-    expect(residentLink('/emergency/3')).toBe('/resident/emergency-alert');
-    expect(residentLink('/settings/notifications')).toBe('/resident/notification-settings');
+    expect(residentLink('/notices/12')).toBe('/resident/community/notices/12');
+    expect(residentLink('/surveys/3')).toBe('/resident/community/surveys/3');
+    expect(residentLink('/emergency/3')).toBe('/resident/emergency/3');
+    expect(residentLink('/settings/notifications')).toBe('/resident/profile/notifications');
     expect(residentLink(null)).toBeNull();
+    // an admin-only link (parking escalation) stays on the inbox item instead of opening a 404 page
+    expect(residentLink('/parking/violations/1')).toBeNull();
+    expect(residentLink('/parking/waitlist')).toBe('/resident/profile/parking/waitlist');
     expect(linkFor('PLATFORM', '/reports/exports')).toBe('/reports/exports');
     // Module 24: export, delivery and schedule notifications open the Reports hub.
     expect(adminLink('/reports/exports/rx_abc-1')).toBe('/admin/reports?export=rx_abc-1');
@@ -464,10 +467,11 @@ describe('Notification helpers', () => {
   });
   it('opens a module 18 booking link on the bookings screens', () => {
     expect(adminLink('/amenities/bookings/9001')).toBe('/admin/bookings?tab=list&booking=9001');
-    expect(residentLink('/amenities/bookings/9001')).toBe('/resident/bookings?booking=9001');
+    expect(residentLink('/amenities/bookings/9001')).toBe('/resident/community/bookings/9001');
     expect(linkFor('ADMIN', '/amenities/bookings/7/')).toBe('/admin/bookings?tab=list&booking=7');
-    expect(linkFor('RESIDENT', '/amenities/bookings/7')).toBe('/resident/bookings?booking=7');
-    expect(residentLink('/amenities/bookings/abc')).toBe('/amenities/bookings/abc');
+    expect(linkFor('RESIDENT', '/amenities/bookings/7')).toBe('/resident/community/bookings/7');
+    // a malformed booking id falls back to the old `/amenities/*` path rule (moved under Community)
+    expect(residentLink('/amenities/bookings/abc')).toBe('/resident/community/amenities/bookings/abc');
   });
   it('opens module 19 parking links on the parking screens', () => {
     expect(adminLink('/parking/violations/2')).toBe('/admin/parking?tab=violations');
@@ -475,9 +479,9 @@ describe('Notification helpers', () => {
     expect(adminLink('/parking/vehicles/99')).toBe('/admin/parking?tab=vehicles');
     expect(adminLink('/parking/allotments/5')).toBe('/admin/parking?tab=allotments');
     expect(adminLink('/parking/waitlist/draws/PLO-2026-27-000001')).toBe('/admin/parking?tab=waitlist');
-    expect(residentLink('/me/parking')).toBe('/resident/parking');
+    expect(residentLink('/me/parking')).toBe('/resident/profile/parking');
     expect(residentLink('/me/parking/draws/PLO-2026-27-000001')).toBe(
-      '/resident/parking/draws/PLO-2026-27-000001',
+      '/resident/profile/parking/draws/PLO-2026-27-000001',
     );
   });
   it('puts deep links under /admin once', () => {

@@ -18,6 +18,9 @@ export function InboxList({
   onRetry,
   onRead,
   onNavigate,
+  onOpenLink,
+  onOtherApp,
+  markRead = (id, sc) => notificationsService.markRead(id, sc),
 }: {
   app: NotificationApp;
   scope?: InboxScope;
@@ -27,6 +30,18 @@ export function InboxList({
   onRetry: () => void;
   onRead: (id: number) => void;
   onNavigate?: () => void;
+  /**
+   * Opens the row's raw `deepLink` instead of a plain navigation: the resident app passes its deep link router, which
+   * switches society and flat from `?s=` / `?u=` first (module 25 spec 11.14).
+   */
+  onOpenLink?: (deepLink: string) => void;
+  /**
+   * A row whose link belongs to another app (`item.app` not null). When given, such rows go here and are never read as
+   * links of this app (the resident app opens the admin app or keeps the person on the row).
+   */
+  onOtherApp?: (item: NotificationItem) => void;
+  /** Marks a row read; the resident app queues it in the outbox when offline (module 25 spec 11.2). */
+  markRead?: (id: number, scope: InboxScope) => Promise<unknown>;
 }) {
   const router = useRouter();
   if (error != null)
@@ -51,10 +66,19 @@ export function InboxList({
   if (items.length === 0) return <EmptyState title="All caught up" text="New alerts will show up here." />;
   const open = (n: NotificationItem) => {
     if (!n.readAt) {
-      void notificationsService.markRead(n.id, scope).then(
+      void markRead(n.id, scope).then(
         () => onRead(n.id),
         () => undefined,
       );
+    }
+    if (onOtherApp && n.app) {
+      onOtherApp(n);
+      return;
+    }
+    if (onOpenLink && n.deepLink && linkFor(app, n.deepLink)) {
+      onNavigate?.();
+      onOpenLink(n.deepLink);
+      return;
     }
     const link = linkFor(app, n.deepLink);
     if (link) {

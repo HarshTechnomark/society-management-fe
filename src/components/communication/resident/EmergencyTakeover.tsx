@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { useMe } from '@/lib/auth';
 import type { ActiveEmergency } from '@/types/communication';
 import { typeLabel } from '../format';
 import { useActiveEmergency } from '../useActiveEmergency';
@@ -42,7 +43,9 @@ export const takeoverOrder = (list: ActiveEmergency[]) =>
 export function EmergencyTakeover() {
   const path = usePathname() ?? '';
   const onAlertPage = path.startsWith('/resident/emergency-alert');
-  const { list, reload } = useActiveEmergency('me', !onAlertPage);
+  // only for a signed-in person with an active society (no 401 on the sign-in page, no 403 SOCIETY_NOT_SELECTED)
+  const { me } = useMe(false);
+  const { list, reload } = useActiveEmergency('me', !onAlertPage && !!me?.activeSocietyId);
   const [closed, setClosed] = useState<string[]>([]);
   const [replied, setReplied] = useState<number[]>([]);
   const [shown, setShown] = useState<ReadonlySet<string>>(() => new Set()); // an alert on screen stays until closed, even once it is answered

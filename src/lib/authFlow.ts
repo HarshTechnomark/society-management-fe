@@ -1,3 +1,4 @@
+import { cleanNext } from '@/lib/apiClient';
 import type { ClientApp, OtpChannel } from '@/types/auth';
 
 /**
@@ -55,6 +56,6 @@ export function writeRememberedEmail(email: string | null) {
 
 /** Only same-site relative paths are accepted as the post-login destination. */
 export function safeNext(next: string | null | undefined): string | null {
-  if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return null;
-  return next;
+  // never back to a sign-in page (a wrapped `/login?next=…` gives its own `next`), never off-site
+  return cleanNext(next);
 }

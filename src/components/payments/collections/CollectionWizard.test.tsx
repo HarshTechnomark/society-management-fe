@@ -6,6 +6,7 @@ import { err, mockApi, navigationMock, ok, resetAll } from '@/test/helpers';
 import { signInAs } from '@/test/residentsHelpers';
 import { normaliseDetail } from '@/services/collectionsMappers';
 import { CollectionWizard } from './CollectionWizard';
+import { addDaysIso, todayIso } from './format';
 
 vi.mock('next/navigation', () => navigationMock());
 
@@ -212,7 +213,10 @@ describe('New collection wizard', () => {
   });
 
   it('edits a draft: starts filled and patches with the version', async () => {
-    const draft = normaliseDetail(colRaw({ status: 'DRAFT', version: 4 }));
+    // the fixture due date is fixed (2026-12-10); a draft is saved only with a due date from today, so use a future one
+    const draft = normaliseDetail(
+      colRaw({ status: 'DRAFT', version: 4, dueDate: addDaysIso(todayIso(), 30) }),
+    );
     const { api, onDone } = setup(
       {
         'PATCH /collections/12': ok(colRaw({ status: 'DRAFT', version: 5 })),

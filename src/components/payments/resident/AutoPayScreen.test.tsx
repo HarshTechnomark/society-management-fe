@@ -5,6 +5,7 @@ import { ToastProvider } from '@/components/ui/Toast';
 import { err, mockApi, navigationMock, ok, resetAll } from '@/test/helpers';
 import { PAY_PERMS, duesRaw, mandateRaw } from '@/test/paymentsResidentFixtures';
 import { signInAs } from '@/test/residentsHelpers';
+import { appConfigStore } from '@/lib/resident/appConfig';
 import { AutoPayScreen } from './AutoPayScreen';
 import { PayTabs } from './PayTabs';
 
@@ -28,6 +29,14 @@ describe('AutoPay', () => {
     show({ 'GET /me/autopay-mandates': err(422, 'AUTOPAY_NOT_AVAILABLE') });
     expect(await screen.findByText('AutoPay is not available')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'AutoPay' })).toBeNull();
+  });
+
+  it('makes no mandates call when app-config says AutoPay is off (no 422)', async () => {
+    appConfigStore.set({ config: { features: { autopay: false } } as never, error: null, key: '101:1' });
+    const api = show({});
+    expect(await screen.findByText('AutoPay is not available')).toBeInTheDocument();
+    await new Promise(r => setTimeout(r, 10));
+    expect(api.calls.filter(c => c.path === '/me/autopay-mandates')).toHaveLength(0);
   });
 
   it('the tab bar shows AutoPay only when the route answers', async () => {

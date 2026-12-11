@@ -83,6 +83,13 @@ describe('small helpers', () => {
     expect(formatCountdown(-3)).toBe('0:00');
   });
   it('accepts only same-site relative next paths', () => {
+    // never back to a sign-in page; a wrapped sign-in address gives the page it wrapped (re-check H)
+    expect(safeNext('/login?next=%2Ftoday')).toBe('/today');
+    expect(safeNext('/login?next=%2Flogin%3Fnext%3D%252Ftoday')).toBe('/today');
+    expect(safeNext('/login')).toBeNull();
+    expect(safeNext('/login/mfa?next=%2Fissues')).toBe('/issues');
+    expect(safeNext('/forgot')).toBeNull();
+    expect(safeNext('/loginx')).toBe('/loginx');
     expect(safeNext('/admin/money')).toBe('/admin/money');
     for (const bad of ['https://evil.example', '//evil.example', '/\\evil', '', null, undefined, 'admin'])
       expect(safeNext(bad)).toBeNull();

@@ -1,12 +1,12 @@
 import { Suspense } from 'react';
-import { PayScreen } from '@/components/payments/resident/PayScreen';
+import { PayHub } from '@/components/resident/pay/PayHub';
 
 export const metadata = { title: 'Pay' };
 
 export default function Page() {
   return (
     <Suspense>
-      <PayScreen />
+      <PayHub />
     </Suspense>
   );
 }

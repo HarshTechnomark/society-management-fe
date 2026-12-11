@@ -10,7 +10,7 @@ import {
   pageOf,
 } from '@/test/vendorsFixtures';
 import { ADMIN_NAV, visibleAdminNav } from '@/components/setup/AdminNav';
-import { RESIDENT_NAV } from '@/components/residents/app/ResidentNav';
+import { RESIDENT_DESTINATIONS as RESIDENT_NAV } from '@/components/resident/destinations';
 import { adminLink, residentLink } from '@/components/notifications/format';
 import { ApiError } from '@/lib/apiClient';
 import { AssetsScreen } from './AssetsScreen';
@@ -155,7 +155,7 @@ describe('nav entries and deep links', () => {
     expect(hrefs([], VENDORS_PREMIUM)).not.toContain('/admin/assets');
   });
   it('has the resident Water usage entry', () => {
-    expect(RESIDENT_NAV.find(i => i.href === '/resident/consumption')).toMatchObject({
+    expect(RESIDENT_NAV.find(i => i.href === '/resident/pay/water')).toMatchObject({
       feature: 'assets.resident_consumption_view',
       keys: ['resident.dues.view'],
     });
@@ -172,7 +172,7 @@ describe('nav entries and deep links', () => {
     expect(adminLink('/vendors/list')).toBe('/admin/vendors');
     expect(adminLink('/vendors/assets')).toBe('/admin/assets');
     expect(adminLink('/vendors/meters')).toBe('/admin/assets?tab=meters');
-    expect(residentLink('/me/utility-readings')).toBe('/resident/consumption');
+    expect(residentLink('/me/utility-readings')).toBe('/resident/pay/water');
   });
 });
 

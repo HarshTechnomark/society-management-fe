@@ -53,6 +53,8 @@ export interface Me {
   platformPermissions: string[];
   features: string[];
   supportGrant: { id: number; scope: string; endsAt: string } | null;
+  /** Set on the last-known session used for an offline start (no server answer yet); never sent by the API. */
+  offline?: boolean;
 }
 
 export interface OtpChallenge {

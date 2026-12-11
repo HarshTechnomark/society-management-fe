@@ -27,7 +27,9 @@ const pick = (q: object, keys: string[]): Query =>
     Object.entries(q).filter(([k, v]) => keys.includes(k) && v !== undefined && v !== ''),
   ) as Query;
 
-const post = <T>(path: string, body: unknown) => api<T>(path, { method: 'POST', body, idempotent: true });
+/** `key`: an Idempotency-Key kept by the caller (the module 25 outbox reuses it on every attempt). */
+const post = <T>(path: string, body: unknown, key?: string) =>
+  api<T>(path, { method: 'POST', body, idempotent: true, ...(key ? { idempotencyKey: key } : {}) });
 
 export const helpdeskResidentService = {
   /** GET /me/ticket-categories: `kind` is required. The gate and work apps are assumed to have the same route. */
@@ -51,8 +53,8 @@ export const helpdeskResidentService = {
     api<{ url: string }>(`/me/tickets/${ticketId}/files/${fileId}/download-url`),
 
   /** POST /me/tickets (8.23). */
-  createComplaint: (body: PersonalComplaintInput) =>
-    post<unknown>('/me/tickets', body).then(r => mapTicket(r)),
+  createComplaint: (body: PersonalComplaintInput, idempotencyKey?: string) =>
+    post<unknown>('/me/tickets', body, idempotencyKey).then(r => mapTicket(r)),
 
   /** GET /me/building-issues (8.24). */
   buildingIssues: async (q: BuildingIssueQuery = {}) => {
@@ -78,8 +80,8 @@ export const helpdeskResidentService = {
   reportIssue: (audience: Audience, body: BuildingIssueInput) =>
     post<unknown>(`/${audience}/building-issues`, body).then(r => mapReported(r)),
   /** The resident route returns the whole ticket. */
-  reportIssueResident: (body: BuildingIssueInput) =>
-    post<unknown>('/me/building-issues', body).then(r => mapTicket(r)),
+  reportIssueResident: (body: BuildingIssueInput, idempotencyKey?: string) =>
+    post<unknown>('/me/building-issues', body, idempotencyKey).then(r => mapTicket(r)),
 
   /** POST and DELETE /me/tickets/:id/upvote (8.26). */
   upvote: (id: number, note?: string) =>

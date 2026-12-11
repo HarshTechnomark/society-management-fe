@@ -1,5 +1,6 @@
 /** Sub-module 12-FE-4 resident calls (spec 8.2 to 8.9, 8.24): the Pay tab, receipts, advance, AutoPay, collections. */
 import { api, apiList, ApiError } from '@/lib/apiClient';
+import { appConfigStore } from '@/lib/resident/appConfig';
 import {
   mapAdvances,
   mapCollection,
@@ -63,6 +64,33 @@ async function publicCall<T>(
   return json.data as T;
 }
 
+const CHECKOUT_KEY = (orderId: number) => `sa_pay_checkout:${orderId}`;
+
+/** Keeps the gateway options of a new order for this browser tab (no card data: order ids and gateway options only). */
+function rememberCheckout(o: OrderCreated) {
+  try {
+    sessionStorage.setItem(
+      CHECKOUT_KEY(o.orderId),
+      JSON.stringify({ checkout: o.checkout, expiresAt: o.expiresAt }),
+    );
+  } catch {
+    /* storage blocked: the status page then offers only Check again and Cancel */
+  }
+}
+
+function rememberedCheckout(orderId: number): Pick<OrderCreated, 'checkout' | 'expiresAt'> | null {
+  try {
+    const raw = sessionStorage.getItem(CHECKOUT_KEY(orderId));
+    if (!raw) return null;
+    const v = JSON.parse(raw) as Pick<OrderCreated, 'checkout' | 'expiresAt'>;
+    if (!v?.checkout?.gatewayOrderId) return null;
+    if (v.expiresAt && Date.parse(v.expiresAt) < Date.now()) return null;
+    return v;
+  } catch {
+    return null;
+  }
+}
+
 let autopayAvailable: Promise<boolean> | null = null;
 /** Forgets what the session learned about AutoPay (used by tests). */
 export const resetResidentSession = () => {
@@ -70,8 +98,13 @@ export const resetResidentSession = () => {
 };
 
 export const paymentsResidentService = {
-  /** Whether AutoPay is offered: asked once per session; a "not available" answer is remembered (no repeat 422). */
+  /**
+   * Whether AutoPay is offered: `app-config.features.autopay` when loaded, else asked once per session; a "not
+   * available" answer is remembered (no repeat 422).
+   */
   autopayAvailable: (): Promise<boolean> => {
+    // the resident app-config already says whether AutoPay is offered: no probe (and no 422) when it is off
+    if (appConfigStore.get().config?.features.autopay === false) return Promise.resolve(false);
     autopayAvailable ??= api<unknown>('/me/autopay-mandates', { plan: false }).then(
       () => true,
       e => {
@@ -91,9 +124,14 @@ export const paymentsResidentService = {
         return p;
       }),
   createOrder: (input: CreateOrderInput): Promise<OrderCreated> =>
-    api<unknown>('/me/payables/payment-orders', { method: 'POST', body: input, idempotent: true }).then(
-      mapOrderCreated,
-    ),
+    api<unknown>('/me/payables/payment-orders', { method: 'POST', body: input, idempotent: true })
+      .then(mapOrderCreated)
+      .then(o => {
+        rememberCheckout(o);
+        return o;
+      }),
+  /** The checkout of an order created in this tab, so the status page can reopen it ("Continue payment"). */
+  rememberedCheckout,
   verify: (orderId: number, gatewayPaymentId: string) =>
     api<unknown>(`/me/payables/payment-orders/${orderId}/verify`, {
       method: 'POST',

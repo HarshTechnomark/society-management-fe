@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setMe } from '@/lib/auth';
+import { appConfigStore } from '@/lib/resident/appConfig';
 import { err, mockApi, navigationMock, ok, resetAll, sampleMe } from '@/test/helpers';
 import type { InvitationPreview } from '@/types/accessControl';
 import { InviteScreen } from './InviteScreen';
@@ -69,6 +70,46 @@ describe('InviteScreen', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Accept invitation' }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://admin.societyapp.in/today'));
     expect(api.last('POST', '/auth/switch-society')?.body).toEqual({ societyId: 1 });
+  });
+
+  const acceptOk = {
+    societyId: 1,
+    memberId: 1201,
+    role: { key: 'family', name: 'Family member', scope: 'society' },
+    requiresMfa: false,
+    reSignInRequired: false,
+    redirectTo: '/resident',
+  };
+
+  it('switches again when the session still has no society after accept, then navigates', async () => {
+    appConfigStore.set({ config: { stale: true } as never, error: null, key: '101:9' });
+    const api = mockApi({
+      [previewRoute]: ok(preview()),
+      'GET /auth/me': [ok(sampleMe()), ok(sampleMe({ activeSocietyId: null }))],
+      [`POST /invitations/${TOKEN}/accept`]: ok(acceptOk),
+      'POST /auth/switch-society': ok(sampleMe()),
+    });
+    render(<InviteScreen token={TOKEN} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Accept invitation' }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/resident'));
+    expect(api.calls.filter(c => c.path === '/auth/switch-society')).toHaveLength(2);
+    // the old session's resident stores were dropped before leaving (app-config is loaded fresh on the next page)
+    expect(appConfigStore.get()).toEqual({ config: null, error: null, key: null });
+  });
+
+  it('shows the error and stays when the invited society cannot be opened', async () => {
+    mockApi({
+      [previewRoute]: ok(preview()),
+      'GET /auth/me': [ok(sampleMe()), ok(sampleMe({ activeSocietyId: null }))],
+      [`POST /invitations/${TOKEN}/accept`]: ok(acceptOk),
+      'POST /auth/switch-society': err(403, 'MEMBERSHIP_NOT_ACTIVE', undefined, 'Membership is not active.'),
+    });
+    render(<InviteScreen token={TOKEN} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Accept invitation' }));
+    expect(
+      await screen.findByText(/Invitation accepted, but Sky Heights CHS could not be opened yet/),
+    ).toBeInTheDocument();
+    expect(assign).not.toHaveBeenCalled();
   });
 
   it('goes to sign in when the server says re-sign-in is required (MFA enrolment)', async () => {

@@ -282,6 +282,30 @@ describe('Raise a complaint', () => {
     expect(JSON.stringify(post?.[1]?.headers)).toMatch(/Idempotency-Key/i);
   });
 
+  it('offline: keeps the complaint in the outbox and stays on the page with "Waiting to send"', async () => {
+    const online = Object.getOwnPropertyDescriptor(window.navigator, 'onLine');
+    Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => false });
+    try {
+      const api = show(<ReportComplaintScreen />, routes);
+      await userEvent.selectOptions(await screen.findByLabelText('Flat'), '313');
+      await userEvent.click(screen.getByRole('button', { name: 'Water supply' }));
+      await userEvent.type(screen.getByLabelText('Title'), 'No water in kitchen');
+      await userEvent.type(screen.getByLabelText('Describe the problem'), 'There is no water since morning');
+      await userEvent.click(screen.getByRole('button', { name: 'Send complaint' }));
+      expect(await screen.findByRole('heading', { name: 'Waiting to send' })).toBeInTheDocument();
+      expect(router.push).not.toHaveBeenCalled();
+      expect(api.calls.some(c => c.method === 'POST')).toBe(false);
+      const { outboxStore } = await import('@/lib/resident/pwa/outbox');
+      expect(outboxStore.get().map(e => e.label)).toContain('No water in kitchen');
+      await userEvent.click(screen.getByRole('button', { name: 'Write another' }));
+      expect(await screen.findByRole('button', { name: 'Send complaint' })).toBeInTheDocument();
+      expect(screen.getByLabelText('Title')).toHaveValue('');
+    } finally {
+      if (online) Object.defineProperty(window.navigator, 'onLine', online);
+      else delete (window.navigator as { onLine?: boolean }).onLine;
+    }
+  });
+
   it('uploads photos as ticket photos and sends their ids', async () => {
     const upload = vi.fn(async (_f: File, _p: string) => ({ fileId: 9100 }));
     configureFileUploader({ upload });
@@ -301,6 +325,21 @@ describe('Raise a complaint', () => {
     await waitFor(() => expect(router.push).toHaveBeenCalledWith('/resident/help/201'));
     expect(upload.mock.calls[0][1]).toBe('TICKET_PHOTO');
     expect((api.last('POST', '/me/tickets')?.body as { fileIds: number[] }).fileIds).toEqual([9100]);
+  });
+
+  it('preselects the category named by ?category= (Raise billing query from Pay)', async () => {
+    show(<ReportComplaintScreen initialCategory="BILLING" />, {
+      ...routes,
+      'GET /me/ticket-categories': ok([
+        { id: 4, name: 'Water supply', isChargeable: false, children: [] },
+        { id: 9, name: 'Billing query', isChargeable: false, linksInvoice: true, children: [] },
+      ]),
+    });
+    expect(await screen.findByRole('button', { name: 'Billing query' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Water supply' })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('shows the charges notice for a chargeable category', async () => {

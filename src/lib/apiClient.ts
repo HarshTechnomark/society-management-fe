@@ -3,6 +3,9 @@
  * 401 UNAUTHENTICATED, redirect to sign in, step-up on 401 REAUTH_REQUIRED and the 423 banner hook.
  * Module 12 adds idempotency keys, module 04 the 402 prompt.
  */
+import { getLocale } from '@/lib/i18n/locale';
+import { CLIENT_VERSION } from '@/lib/resident/pwa/version';
+
 /** One `errors[]` entry. Extra keys carry detail, for example `availableIn` or `limit` on a 402. */
 export interface ApiFieldError {
   field: string;
@@ -80,6 +83,8 @@ interface Hooks {
   sessionLost: (() => void) | null;
   /** Called on 402 (feature not in plan, usage limit exceeded); module 04 shows the upgrade prompt. */
   paymentRequired: ((error: ApiError) => void) | null;
+  /** Called on `403 SOCIETY_NOT_SELECTED`; resolves true when a society was selected and the request may be retried. */
+  societyNotSelected: (() => Promise<boolean>) | null;
 }
 
 const hooks: Hooks = {
@@ -88,6 +93,7 @@ const hooks: Hooks = {
   suspended: null,
   sessionLost: null,
   paymentRequired: null,
+  societyNotSelected: null,
 };
 
 export function configureApiClient(next: Partial<Hooks>) {
@@ -126,7 +132,8 @@ interface Envelope {
 
 async function send(path: string, opts: Options): Promise<Envelope | null> {
   const method = opts.method ?? 'GET';
-  const headers: Record<string, string> = {};
+  // Server texts (errors, notifications) come in the UI language (spec 25 section 11.15).
+  const headers: Record<string, string> = { 'Accept-Language': getLocale() };
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   if (WRITE_METHODS.has(method)) {
     const csrf = readCookie('sa_csrf');
@@ -134,6 +141,8 @@ async function send(path: string, opts: Options): Promise<Envelope | null> {
   }
   if (opts.activity === false) headers['X-User-Activity'] = '0';
   if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey;
+  // module 25 (spec 8.2): `app-config.client.reloadRequired` compares this build with `RESIDENT_APP_MIN_VERSION`
+  if (path === '/me/app-config') headers['X-Client-Version'] = CLIENT_VERSION;
   let res: Response;
   try {
     res = await fetch(buildUrl(path, opts.query), {
@@ -165,10 +174,32 @@ async function send(path: string, opts: Options): Promise<Envelope | null> {
   return json;
 }
 
+/** Sign-in and other account pages: never a place to come back to after sign-in. */
+const AUTH_PAGE = /^\/(login|signup|forgot|reset|setup|verify|verify-email|support-handoff)(\/|\?|#|$)/;
+export const isAuthPage = (path: string) => AUTH_PAGE.test(path);
+
+/**
+ * The `next` worth keeping: a same-site path that is not an account page. A wrapped sign-in address
+ * (`/login?next=%2Ftoday`, two redirects racing, module 25 re-check H) gives back the page it was wrapping.
+ */
+export function cleanNext(next: string | null | undefined): string | null {
+  let n = next ?? null;
+  for (let i = 0; n && i < 3 && isAuthPage(n); i++) {
+    try {
+      n = new URL(n, 'http://x').searchParams.get('next');
+    } catch {
+      n = null;
+    }
+  }
+  if (!n || !n.startsWith('/') || n.startsWith('//') || n.startsWith('/\\') || isAuthPage(n)) return null;
+  return n;
+}
+
 export function loginUrl(reason?: string, next?: string) {
   const q = new URLSearchParams();
   if (reason) q.set('r', reason);
-  if (next) q.set('next', next);
+  const kept = cleanNext(next);
+  if (kept) q.set('next', kept);
   const s = q.toString();
   return `/login${s ? '?' + s : ''}`;
 }
@@ -229,8 +260,32 @@ function refreshSession(): Promise<boolean> {
   return refreshing;
 }
 
+let signingOut = false;
+/**
+ * Set while (and after) the person signs out: a 401 of a poll still in flight must not send them to "your session
+ * expired" before the sign-out's own redirect (module 25 re-check, bug F). The page is left right after, which resets it.
+ */
+export function markSigningOut(on = true) {
+  signingOut = on;
+}
+export const isSigningOut = () => signingOut;
+
+let redirectingToLogin = false;
+/** Set when the app gate already sends the person to sign-in: a later 401 must not redirect a second time. */
+export function markRedirectingToLogin(on = true) {
+  redirectingToLogin = on;
+}
+
 function goToLogin(reason: string | null): never {
+  if (signingOut) throw new ApiError(401, 'UNAUTHENTICATED', 'Signed out.');
   hooks.sessionLost?.();
+  // already on (or on the way to) the sign-in page: a second redirect would wrap its address into `next`
+  if (redirectingToLogin || (typeof window !== 'undefined' && isAuthPage(window.location.pathname)))
+    throw new ApiError(
+      401,
+      reason === 'idle' ? 'SESSION_EXPIRED' : 'UNAUTHENTICATED',
+      'Please sign in again.',
+    );
   hooks.redirect(reason ? loginUrl(reason, currentPath()) : noSessionUrl(currentPath()));
   throw new ApiError(401, reason === 'idle' ? 'SESSION_EXPIRED' : 'UNAUTHENTICATED', 'Please sign in again.');
 }
@@ -248,12 +303,14 @@ async function request(path: string, options: Options): Promise<Envelope | null>
   if (opts.recover === false) return send(path, opts);
   let refreshed = false;
   let steppedUp = false;
+  let picked = false;
   let epoch = refreshEpoch;
   for (;;) {
     try {
       return await send(path, opts);
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
+      if (e.status === 401 && signingOut) throw e;
       if (e.status === 401 && e.code === 'UNAUTHENTICATED' && !refreshed && !NO_REFRESH.includes(path)) {
         refreshed = true;
         if (refreshEpoch !== epoch || (await refreshSession())) {
@@ -269,6 +326,16 @@ async function request(path: string, options: Options): Promise<Envelope | null>
       if (e.status === 401 && e.code === 'REAUTH_REQUIRED' && !steppedUp && hooks.stepUp) {
         steppedUp = true;
         if (await hooks.stepUp()) continue;
+      }
+      if (
+        e.status === 403 &&
+        e.code === 'SOCIETY_NOT_SELECTED' &&
+        !picked &&
+        hooks.societyNotSelected &&
+        !path.startsWith('/auth/')
+      ) {
+        picked = true;
+        if (await hooks.societyNotSelected()) continue;
       }
       if (e.status === 423) hooks.suspended?.(e.message, e.code);
       if (e.status === 402 && opts.plan !== false) hooks.paymentRequired?.(e);

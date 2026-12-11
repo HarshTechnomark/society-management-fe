@@ -8,18 +8,34 @@ import { useMe } from '@/lib/auth';
 import { useReadableFeature } from '@/lib/entitlements';
 import { SUBSCRIPTION_PATH } from './planLock';
 
-/** What a locked area shows: a prompt with **See plans** for holders of `settings.subscription.view`. */
+/**
+ * What a locked area shows: a prompt with **See plans** for holders of `settings.subscription.view` in the admin app.
+ * Residents (and guards, staff) never see an upgrade prompt: the resident app says "Not available in your society's
+ * plan" with no button, even for a committee member who could buy plans in the admin app (module 25 browser test).
+ */
 export function PlanLocked({ title }: { title?: string }) {
   const canSee = usePermission(PERMISSIONS.settings.subscription.view);
+  const { me } = useMe(false);
+  const app = me?.session.clientApp;
+  const upgrade = canSee && app !== 'RESIDENT' && app !== 'GATE' && app !== 'WORK';
+  const resident = app === 'RESIDENT';
   return (
     <div role="status" className="glass flex flex-col items-center gap-2 p-6 text-center">
-      <h2 className="text-[17px] font-bold">{canSee ? 'Not in your plan' : 'Not available in your plan'}</h2>
+      <h2 className="text-[17px] font-bold">
+        {upgrade
+          ? 'Not in your plan'
+          : resident
+            ? "Not available in your society's plan"
+            : 'Not available in your plan'}
+      </h2>
       <p className="max-w-sm text-[14px] text-muted">
-        {canSee
+        {upgrade
           ? `${title ?? 'This feature'} is not part of your current plan. Compare plans to unlock it.`
-          : `${title ?? 'This feature'} is not available in your plan.`}
+          : resident
+            ? `${title ?? 'This feature'} is not part of your society's plan.`
+            : `${title ?? 'This feature'} is not available in your plan.`}
       </p>
-      {canSee && (
+      {upgrade && (
         <a href={SUBSCRIPTION_PATH} className={buttonClasses('primary', 'sm')}>
           See plans
         </a>

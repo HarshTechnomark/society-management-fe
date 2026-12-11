@@ -3,7 +3,11 @@ import { resetPaymentsSession } from '@/services/payments.service';
 import { resetCollectionsSession } from '@/services/collections.service';
 import { resetWaterUsageCheck } from '@/components/vendors/me/waterUsageNav';
 import { vi } from 'vitest';
-import { configureApiClient } from '@/lib/apiClient';
+import { localeStore } from '@/lib/i18n/locale';
+import { resetAppConfig } from '@/lib/resident/appConfig';
+import { resetPreferences } from '@/lib/resident/preferences';
+import { resetUnits } from '@/lib/resident/units';
+import { configureApiClient, markRedirectingToLogin, markSigningOut } from '@/lib/apiClient';
 import { flow } from '@/lib/authFlow';
 import { setMe } from '@/lib/auth';
 import { entitlementsStore } from '@/lib/entitlements';
@@ -97,13 +101,26 @@ export function resetAll() {
   resetCollectionsSession();
   resetPaymentsSession();
   resetWaterUsageCheck();
+  // module 25 client state: app-config, preferences, flats and the UI language
+  resetAppConfig();
+  resetPreferences();
+  resetUnits();
+  localeStore.set('en-IN');
   router.push.mockReset();
   router.replace.mockReset();
   search.current = new URLSearchParams();
   flow.clear();
+  markSigningOut(false);
+  markRedirectingToLogin(false);
   setMe(null);
   entitlementsStore.set(null);
-  configureApiClient({ redirect: vi.fn(), stepUp: null, suspended: null, paymentRequired: null });
+  configureApiClient({
+    redirect: vi.fn(),
+    stepUp: null,
+    suspended: null,
+    paymentRequired: null,
+    societyNotSelected: null,
+  });
   window.history.replaceState(null, '', '/');
   try {
     localStorage.clear();

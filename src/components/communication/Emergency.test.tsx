@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { err, mockApi, navigationMock, ok, resetAll } from '@/test/helpers';
+import { err, mockApi, navigationMock, ok, resetAll, sampleMe } from '@/test/helpers';
+import { setMe } from '@/lib/auth';
 import { signInAs } from '@/test/residentsHelpers';
 import { ToastProvider } from '@/components/ui/Toast';
 import {
@@ -325,6 +326,17 @@ describe('Resident takeover', () => {
     await userEvent.click(within(dlg).getByRole('button', { name: 'Not now' }));
     expect(sessionStorage.getItem('emergency-seen:31:|||')).toBe('1');
     expect(await screen.findByText(/Drill message here/)).toBeInTheDocument();
+  });
+
+  it('does not ask for alerts without a society or while signed out', async () => {
+    const api = mockApi({ 'GET /me/emergency-broadcasts/active': ok([activeRaw()]) });
+    const { unmount } = render(<EmergencyTakeover />);
+    await new Promise(r => setTimeout(r, 20));
+    unmount();
+    setMe(sampleMe({ activeSocietyId: null }));
+    render(<EmergencyTakeover />);
+    await new Promise(r => setTimeout(r, 20));
+    expect(api.calls.filter(c => c.path === '/me/emergency-broadcasts/active')).toHaveLength(0);
   });
 
   it('labels drills and renders nothing when no alert is active', async () => {

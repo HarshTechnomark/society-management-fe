@@ -36,7 +36,7 @@ import {
   violationRaw,
 } from '@/test/documentsFixtures';
 import { ADMIN_NAV, activeHref, visibleAdminNav } from '@/components/setup/AdminNav';
-import { RESIDENT_NAV } from '@/components/residents/app/ResidentNav';
+import { RESIDENT_DESTINATIONS as RESIDENT_NAV } from '@/components/resident/destinations';
 import { adminLink, residentLink } from '@/components/notifications/format';
 import { ApiError } from '@/lib/apiClient';
 import {
@@ -90,14 +90,14 @@ import RulePage from '@/app/(admin)/admin/rules/[ruleId]/page';
 import ViolationsPage from '@/app/(admin)/admin/rules/violations/page';
 import ViolationPage from '@/app/(admin)/admin/rules/violations/[violationId]/page';
 import DocumentsSettingsPage from '@/app/(admin)/admin/settings/documents/page';
-import SocietyDocumentsPage from '@/app/(resident)/resident/society-documents/page';
-import MyCertificatesPage from '@/app/(resident)/resident/certificates/page';
-import NewCertificatePage from '@/app/(resident)/resident/certificates/new/page';
-import MyCertificatePage from '@/app/(resident)/resident/certificates/[requestId]/page';
-import MembershipPage from '@/app/(resident)/resident/membership/page';
-import RuleBookPage from '@/app/(resident)/resident/rule-book/page';
-import MyViolationsPage from '@/app/(resident)/resident/violations/page';
-import MyViolationPage from '@/app/(resident)/resident/violations/[violationId]/page';
+import SocietyDocumentsPage from '@/app/(resident)/resident/community/documents/page';
+import MyCertificatesPage from '@/app/(resident)/resident/community/certificates/page';
+import NewCertificatePage from '@/app/(resident)/resident/community/certificates/new/page';
+import MyCertificatePage from '@/app/(resident)/resident/community/certificates/[requestId]/page';
+import MembershipPage from '@/app/(resident)/resident/profile/membership/page';
+import RuleBookPage from '@/app/(resident)/resident/community/rules/page';
+import MyViolationsPage from '@/app/(resident)/resident/community/violations/page';
+import MyViolationPage from '@/app/(resident)/resident/community/violations/[violationId]/page';
 import VerifyPage from '@/app/(public)/verify/[code]/page';
 
 beforeEach(() => resetAll());
@@ -531,16 +531,16 @@ describe('nav entries and deep links', () => {
 
   it('has the resident entries behind `resident.documents.view` and their plan keys', () => {
     const byHref = (h: string) => RESIDENT_NAV.find(i => i.href === h);
-    expect(byHref('/resident/society-documents')).toMatchObject({
+    expect(byHref('/resident/community/documents')).toMatchObject({
       keys: ['resident.documents.view'],
       feature: 'documents.folder_repository',
     });
-    expect(byHref('/resident/certificates')?.feature).toBe('documents.certificate_desk');
-    expect(byHref('/resident/membership')?.feature).toBe('documents.statutory_registers');
-    expect(byHref('/resident/rule-book')?.feature).toBe('documents.rule_book_and_fines');
-    expect(byHref('/resident/violations')?.feature).toBe('documents.rule_book_and_fines');
+    expect(byHref('/resident/community/certificates')?.feature).toBe('documents.certificate_desk');
+    expect(byHref('/resident/profile/membership')?.feature).toBe('documents.statutory_registers');
+    expect(byHref('/resident/community/rules')?.feature).toBe('documents.rule_book_and_fines');
+    expect(byHref('/resident/community/violations')?.feature).toBe('documents.rule_book_and_fines');
     // module 09 personal documents keep their page
-    expect(byHref('/resident/documents')?.label).toBe('My documents');
+    expect(byHref('/resident/profile/documents')?.label).toBe('My documents');
   });
 
   it('maps the module 23 notification deep links (BE README 3.7)', () => {
@@ -553,15 +553,15 @@ describe('nav entries and deep links', () => {
     expect(adminLink('/registers/members/61')).toBe('/admin/registers/members/61');
     expect(adminLink('/rules/violations/901')).toBe('/admin/rules/violations/901');
     expect(adminLink('/compliance/occurrences/3001')).toBe('/admin/compliance?open=3001');
-    expect(residentLink('/me/certificates/530')).toBe('/resident/certificates/530');
-    expect(residentLink('/me/membership')).toBe('/resident/membership');
-    expect(residentLink('/me/rule-book')).toBe('/resident/rule-book');
-    expect(residentLink('/me/violations/901')).toBe('/resident/violations/901');
-    expect(residentLink('/me/violations')).toBe('/resident/violations');
-    expect(residentLink('/me/society-documents')).toBe('/resident/society-documents');
+    expect(residentLink('/me/certificates/530')).toBe('/resident/community/certificates/530');
+    expect(residentLink('/me/membership')).toBe('/resident/profile/membership');
+    expect(residentLink('/me/rule-book')).toBe('/resident/community/rules');
+    expect(residentLink('/me/violations/901')).toBe('/resident/community/violations/901');
+    expect(residentLink('/me/violations')).toBe('/resident/community/violations');
+    expect(residentLink('/me/society-documents')).toBe('/resident/community/documents');
     // earlier modules keep their links
     expect(adminLink('/parking/violations/12')).toBe('/admin/parking?tab=violations');
-    expect(residentLink('/me/polls/55')).toBe('/resident/polls/55');
+    expect(residentLink('/me/polls/55')).toBe('/resident/community/polls/55');
   });
 });
 

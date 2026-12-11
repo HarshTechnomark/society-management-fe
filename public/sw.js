@@ -1,25 +1,247 @@
 /*
- * The one service worker (module 16): shows web push alerts and opens their link when tapped. Registered by
- * `src/lib/pushSubscribe.ts` from every app (admin, resident, platform).
- * The API sends `{ title, body, url, tag, requireInteraction }`; `url` is app-relative (`/notices/12`).
+ * The one service worker. Registered from every app (`src/lib/pushSubscribe.ts`, module 16) and by the resident app
+ * (`src/lib/resident/pwa/swClient.ts`, module 25).
+ *
+ * Module 16: shows web push alerts and opens their link when tapped. The API sends `{ title, body, url, tag,
+ * requireInteraction }`; `url` is app-relative (`/notices/12`). Title and body are shown unchanged (BR-25-29).
+ *
+ * Module 25 (spec 11.2): offline shell for the resident app (network first, 3 s timeout, cached shell, offline page),
+ * API cache for the allow-list (`api-v1:<userId>:<societyId>`, network first, the cached copy when the network
+ * fails), update flow (a new worker waits while a resident tab is open; the page shows "A new version is ready"),
+ * push click → the resident deep link router, visitor Allow / Deny actions, `pushsubscriptionchange`, and clearing
+ * every cache on logout and society switch (BR-25-28). Pure rules live in `sw-rules.js`.
  */
-const APPS = ['admin', 'resident', 'platform', 'gate'];
+/* global importScripts */
+importScripts('/sw-rules.js');
+var R = self.SWRules;
+var META = 'sw-meta';
+var NAV_TIMEOUT_MS = 3000;
 
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+/** `{ userId, societyId, apiBase }` posted by the resident page; null after logout. Kept in Cache Storage too. */
+var scope = null;
+var scopeLoaded = false;
 
-self.addEventListener('push', event => {
-  let data = {};
+async function readScope() {
+  if (scopeLoaded) return scope;
+  scopeLoaded = true;
+  try {
+    var hit = await (await caches.open(META)).match('/scope');
+    scope = hit ? await hit.json() : null;
+  } catch {
+    scope = null;
+  }
+  return scope;
+}
+async function writeScope(next) {
+  scope = next;
+  scopeLoaded = true;
+  try {
+    var c = await caches.open(META);
+    if (next) await c.put('/scope', new Response(JSON.stringify(next)));
+    else await c.delete('/scope');
+  } catch {
+    /* no Cache Storage (private window): memory only */
+  }
+}
+
+async function windowsOf() {
+  return self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+}
+function isResidentWindow(w) {
+  var u = new URL(w.url);
+  return R.isResidentPage(u.pathname, u.hostname);
+}
+
+// ------------------------------------------------------------------ lifecycle
+
+self.addEventListener('install', function (event) {
+  event.waitUntil(
+    (async function () {
+      try {
+        var c = await caches.open(R.shellCacheName());
+        await c.addAll(R.PRECACHE);
+      } catch {
+        /* a missing file must not block push */
+      }
+      // A resident tab decides when to update (the "A new version is ready" toast); otherwise take over at once.
+      var wins = await windowsOf();
+      if (!wins.some(isResidentWindow)) await self.skipWaiting();
+    })(),
+  );
+});
+
+self.addEventListener('activate', function (event) {
+  event.waitUntil(
+    (async function () {
+      try {
+        var names = await caches.keys();
+        await Promise.all(
+          R.staleShellCaches(names).map(function (n) {
+            return caches.delete(n);
+          }),
+        );
+      } catch {
+        /* ignore */
+      }
+      await self.clients.claim();
+    })(),
+  );
+});
+
+async function clearApiCaches() {
+  var names = await caches.keys();
+  await Promise.all(
+    names.filter(R.isApiCache).map(function (n) {
+      return caches.delete(n);
+    }),
+  );
+}
+
+self.addEventListener('message', function (event) {
+  var msg = event.data || {};
+  if (msg.type === 'SKIP_WAITING') self.skipWaiting();
+  else if (msg.type === 'SCOPE') {
+    var next =
+      msg.userId && Number(msg.userId) > 0
+        ? { userId: Number(msg.userId), societyId: Number(msg.societyId) || 0, apiBase: msg.apiBase || null }
+        : null;
+    event.waitUntil(writeScope(next));
+  } else if (msg.type === 'CLEAR') {
+    // logout and society switch (BR-25-28)
+    event.waitUntil(Promise.all([clearApiCaches(), msg.keepScope ? null : writeScope(null)]));
+  }
+});
+
+// ------------------------------------------------------------------ fetch
+
+async function broadcast(message) {
+  var wins = await windowsOf();
+  wins.forEach(function (w) {
+    w.postMessage(message);
+  });
+}
+
+/** Navigation: network first with a 3 s timeout, then the cached page, the cached Home shell, the offline page. */
+async function navigate(event) {
+  var req = event.request;
+  var cache = await caches.open(R.shellCacheName());
+  var network = fetch(req).then(function (res) {
+    if (res && res.ok && !res.redirected && res.type === 'basic') {
+      var copy = res.clone();
+      event.waitUntil(cache.put(req.url, copy).catch(function () {}));
+    }
+    return res;
+  });
+  var timeout = new Promise(function (resolve) {
+    setTimeout(function () {
+      resolve(null);
+    }, NAV_TIMEOUT_MS);
+  });
+  try {
+    var first = await Promise.race([network, timeout]);
+    if (first) return first;
+  } catch {
+    /* offline: fall back below */
+  }
+  var origin = self.location.origin;
+  var cached =
+    (await cache.match(req.url)) ||
+    (await cache.match(origin + '/resident')) ||
+    (await cache.match(origin + '/'));
+  if (cached) return cached;
+  try {
+    return await network;
+  } catch {
+    return (await cache.match('/offline.html')) || Response.error();
+  }
+}
+
+/** Built JS / CSS chunks: cache first (their names change with every build). */
+async function staticAsset(req) {
+  var cache = await caches.open(R.shellCacheName());
+  var hit = await cache.match(req);
+  if (hit) return hit;
+  var res = await fetch(req);
+  if (res && res.ok) cache.put(req, res.clone()).catch(function () {});
+  return res;
+}
+
+/** Allow-listed API GET: the network, the cached copy when the network fails (the page is told its age). */
+async function apiRead(event, rule) {
+  var req = event.request;
+  var s = await readScope();
+  var name = R.cacheNameFor(s);
+  try {
+    var res = await fetch(req);
+    if (name && R.responseCacheable(res.status, res.headers.get('cache-control'))) {
+      var copy = res.clone();
+      event.waitUntil(
+        (async function () {
+          var headers = new Headers(copy.headers);
+          headers.set('x-sw-stored-at', String(Date.now()));
+          var body = await copy.arrayBuffer();
+          var c = await caches.open(name);
+          await c.put(req.url, new Response(body, { status: copy.status, headers: headers }));
+        })().catch(function () {}),
+      );
+    }
+    return res;
+  } catch (e) {
+    if (name) {
+      var hit = await (await caches.open(name)).match(req.url);
+      if (hit) {
+        var storedAt = Number(hit.headers.get('x-sw-stored-at')) || 0;
+        event.waitUntil(
+          broadcast({
+            type: 'CACHE_HIT',
+            path: R.apiPathOf(req.url),
+            key: rule.key,
+            storedAt: storedAt,
+            stale: R.staleness(storedAt, rule.ttl, Date.now()) === 'stale',
+          }),
+        );
+        return hit;
+      }
+    }
+    throw e;
+  }
+}
+
+self.addEventListener('fetch', function (event) {
+  var req = event.request;
+  if (req.method !== 'GET') return;
+  var url = new URL(req.url);
+  var sameOrigin = url.origin === self.location.origin;
+  if (req.mode === 'navigate') {
+    if (sameOrigin && R.isResidentPage(url.pathname, url.hostname)) event.respondWith(navigate(event));
+    return;
+  }
+  if (sameOrigin && url.pathname.indexOf('/_next/static/') === 0) {
+    event.respondWith(staticAsset(req));
+    return;
+  }
+  var rule = R.cacheRuleFor(req.method, req.url);
+  if (rule) event.respondWith(apiRead(event, rule));
+});
+
+// ------------------------------------------------------------------ push
+
+self.addEventListener('push', function (event) {
+  var data = {};
   try {
     data = event.data ? event.data.json() : {};
   } catch {
     data = { title: 'SocietyApp', body: event.data ? event.data.text() : '' };
   }
-  const options = {
+  var url = data.url || data.deepLink || null;
+  var options = {
     body: data.body || '',
-    data: { url: data.url || data.deepLink || null },
+    data: { url: url },
     requireInteraction: data.requireInteraction === true,
+    icon: '/icons/icon-192.png',
   };
+  var actions = R.actionsFor({ tag: data.tag, url: url });
+  if (actions.length) options.actions = actions;
   // One alert per `tag` (a new one with the same tag replaces the old one, and alerts again).
   if (data.tag) {
     options.tag = data.tag;
@@ -30,47 +252,109 @@ self.addEventListener('push', event => {
 
 /** The app (`admin`, `resident`, ...) this browser registered push from: an open tab first, else what the page saved. */
 async function appOf(windows) {
-  for (const w of windows) {
-    const first = new URL(w.url).pathname.split('/')[1];
-    if (APPS.includes(first)) return first;
+  for (var i = 0; i < windows.length; i++) {
+    var u = new URL(windows[i].url);
+    if (R.isResidentPage(u.pathname, u.hostname)) return 'resident';
+    var first = u.pathname.split('/')[1];
+    if (R.APPS.indexOf(first) >= 0) return first;
   }
   try {
-    const hit = await (await caches.open('push-meta')).match('/push-app');
-    const app = hit ? (await hit.text()).toLowerCase() : '';
-    if (APPS.includes(app)) return app;
+    var hit = await (await caches.open('push-meta')).match('/push-app');
+    var app = hit ? (await hit.text()).toLowerCase() : '';
+    if (R.APPS.indexOf(app) >= 0) return app;
   } catch {
     /* no Cache Storage */
   }
   return 'resident';
 }
 
-/** Mirrors `linkFor` in `src/components/notifications/format.ts` for the links the API sends. */
-function target(app, url) {
-  if (!url || !url.startsWith('/') || url.startsWith('//')) return `/${app}`;
-  if (APPS.some(a => url === `/${a}` || url.startsWith(`/${a}/`))) return url;
-  const m = /^\/(notices|surveys|emergency)\/(\d+)/.exec(url);
-  if (app === 'resident') {
-    if (m && m[1] === 'emergency') return '/resident/emergency-alert';
-    if (m) return `/resident/${m[1]}/${m[2]}`;
-    if (url === '/settings/notifications') return '/resident/notification-settings';
+/** The `sa_csrf` cookie through the worker's `cookieStore` (Chrome); null elsewhere, then the tap opens the page. */
+async function csrfToken() {
+  try {
+    if (!self.cookieStore) return null;
+    var c = await self.cookieStore.get('sa_csrf');
+    return c ? decodeURIComponent(c.value) : null;
+  } catch {
+    return null;
   }
-  if (app === 'admin' && m) return `/admin/${m[1]}`;
-  if (app === 'platform') return url.startsWith('/platform') ? url : '/platform/notifications';
-  return `/${app}${url}`;
 }
 
-self.addEventListener('notificationclick', event => {
+/** Allow / Deny straight from the notification (spec 10). True when the API accepted it. */
+async function decide(action, url) {
+  var s = await readScope();
+  var call = R.actionRequest(action, url, s && s.apiBase);
+  if (!call) return false;
+  var csrf = await csrfToken();
+  if (!csrf) return false;
+  try {
+    var key = self.crypto && self.crypto.randomUUID ? self.crypto.randomUUID() : 'k-' + Date.now();
+    var res = await fetch(call.url, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Idempotency-Key': key },
+      body: JSON.stringify(call.body),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function openLink(url) {
+  var windows = await windowsOf();
+  var app = await appOf(windows);
+  if (app === 'resident') {
+    var mine = windows.filter(isResidentWindow);
+    if (mine.length) {
+      // the open app routes the link itself (society and flat switch, spec 11.14)
+      var w = mine[0];
+      if ('focus' in w) await w.focus();
+      w.postMessage({ type: 'DEEP_LINK', url: url });
+      return;
+    }
+    await self.clients.openWindow(R.pushTarget('resident', url));
+    return;
+  }
+  var to = R.pushTarget(app, url);
+  var open = windows.find(function (w) {
+    return new URL(w.url).origin === self.location.origin;
+  });
+  if (open && 'navigate' in open) {
+    await open.focus();
+    await open.navigate(to);
+  } else await self.clients.openWindow(to);
+}
+
+self.addEventListener('notificationclick', function (event) {
   event.notification.close();
-  const url = event.notification.data && event.notification.data.url;
+  var data = event.notification.data || {};
+  var url = data.url || null;
   event.waitUntil(
-    (async () => {
-      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      const to = target(await appOf(windows), url);
-      const open = windows.find(w => new URL(w.url).origin === self.location.origin);
-      if (open && 'navigate' in open) {
-        await open.focus();
-        await open.navigate(to);
-      } else await self.clients.openWindow(to);
+    (async function () {
+      if (event.action === 'allow' || event.action === 'deny') {
+        if (await decide(event.action, url)) return;
+        var id = R.visitorEntryId(url);
+        return openLink(id ? '/visitors/approval/' + id : url);
+      }
+      return openLink(url);
+    })(),
+  );
+});
+
+/** The browser replaced the subscription: subscribe again and let the page register it (`POST /me/push-subscriptions`). */
+self.addEventListener('pushsubscriptionchange', function (event) {
+  event.waitUntil(
+    (async function () {
+      try {
+        var old = event.oldSubscription;
+        var key = old && old.options ? old.options.applicationServerKey : null;
+        if (key)
+          await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+        await (await caches.open(META)).put('/push-resync', new Response('1'));
+        await broadcast({ type: 'PUSH_RESYNC' });
+      } catch {
+        /* the page subscribes again on its next start (spec 6.2 ON → NOT_ASKED) */
+      }
     })(),
   );
 });

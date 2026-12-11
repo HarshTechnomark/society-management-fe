@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/lib/apiClient';
 import { sampleMe } from '@/test/helpers';
 import { visibleAdminNav } from '@/components/setup/AdminNav';
-import { visibleResidentNav } from './app/ResidentNav';
+import { visibleDestinations as visibleResidentNav } from '@/components/resident/destinations';
 import {
   agreementEndInfo,
   daysTo,
@@ -244,7 +244,7 @@ describe('navigation', () => {
   it('always shows Join in the resident menu and the rest by permission', () => {
     const labels = (perms: string[]) =>
       visibleResidentNav(sampleMe({ permissions: perms })).map(i => i.label);
-    expect(labels([])).toEqual(['Join a society']);
+    expect(labels([])).toEqual(['Security', 'Join a society']);
     expect(labels(['resident.home.view', 'resident.requests.view'])).toEqual(
       expect.arrayContaining(['Requests', 'Privacy', 'My pets', 'Committee']),
     );

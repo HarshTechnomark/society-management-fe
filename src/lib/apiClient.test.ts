@@ -1,5 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, apiList, ApiError, configureApiClient, markSignedIn } from './apiClient';
+import {
+  api,
+  apiList,
+  ApiError,
+  cleanNext,
+  configureApiClient,
+  loginUrl,
+  markRedirectingToLogin,
+  markSignedIn,
+  markSigningOut,
+  noSessionUrl,
+} from './apiClient';
 
 type Reply = { status?: number; body?: unknown; headers?: Record<string, string> };
 const ok = (data: unknown, extra: object = {}): Reply => ({
@@ -42,6 +53,19 @@ afterEach(() => {
 });
 
 describe('apiClient', () => {
+  it('while signing out, a 401 of a poll neither refreshes nor redirects to "session expired" (re-check bug F)', async () => {
+    markSigningOut(true);
+    try {
+      const f = mockFetch([fail(401, 'SESSION_REVOKED'), fail(401, 'UNAUTHENTICATED')]);
+      await expect(api('/notifications/unread-count')).rejects.toMatchObject({ status: 401 });
+      await expect(api('/me/notification-preferences')).rejects.toMatchObject({ status: 401 });
+      expect(redirect).not.toHaveBeenCalled();
+      expect(f).toHaveBeenCalledTimes(2); // no /auth/refresh
+    } finally {
+      markSigningOut(false);
+    }
+  });
+
   it('unwraps the envelope and sends cookies', async () => {
     const f = mockFetch([ok({ a: 1 })]);
     expect(await api('/x')).toEqual({ a: 1 });
@@ -145,6 +169,36 @@ describe('apiClient', () => {
     const url = String(redirect.mock.calls[0][0]);
     expect(url).not.toContain('r=expired');
     expect(url).toMatch(/^\/login\?next=/);
+  });
+
+  it('never wraps a sign-in page into next (re-check H)', () => {
+    expect(loginUrl('expired', '/login?next=%2Ftoday')).toBe('/login?r=expired&next=%2Ftoday');
+    expect(noSessionUrl('/login?next=%2Flogin%3Fnext%3D%252Fissues')).toMatch(/next=%2Fissues$/);
+    expect(loginUrl(undefined, '/forgot')).toBe('/login');
+    expect(cleanNext('//evil.example')).toBeNull();
+    expect(cleanNext('/today?tab=1')).toBe('/today?tab=1');
+  });
+
+  it('no second redirect while already on the sign-in page (re-check H)', async () => {
+    window.history.replaceState(null, '', '/login?next=%2Ftoday');
+    try {
+      mockFetch([fail(401, 'UNAUTHENTICATED'), fail(401, 'REFRESH_TOKEN_INVALID')]);
+      await expect(api('/platform-announcements')).rejects.toMatchObject({ status: 401 });
+      expect(redirect).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
+  });
+
+  it('no second redirect once the app gate has sent the person to sign-in (re-check H)', async () => {
+    markRedirectingToLogin(true);
+    try {
+      mockFetch([fail(401, 'UNAUTHENTICATED'), fail(401, 'REFRESH_TOKEN_INVALID')]);
+      await expect(api('/issues')).rejects.toMatchObject({ status: 401 });
+      expect(redirect).not.toHaveBeenCalled();
+    } finally {
+      markRedirectingToLogin(false);
+    }
   });
 
   it('does not loop: a second 401 after refresh is returned as an error', async () => {

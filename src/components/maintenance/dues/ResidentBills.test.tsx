@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { err, mockApi, navigationMock, ok, resetAll } from '@/test/helpers';
-import { visibleResidentNav } from '@/components/residents/app/ResidentNav';
+import { visibleDestinations as visibleResidentNav } from '@/components/resident/destinations';
 import { ToastProvider } from '@/components/ui/Toast';
 import { getMe } from '@/lib/auth';
 import {

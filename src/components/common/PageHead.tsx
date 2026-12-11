@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Main } from '@/components/common/Main';
 
 /** Page title, one-line sub text and the page's main buttons (prototype `pageHead`). */
 export function PageHead({ title, sub, actions }: { title: string; sub?: string; actions?: ReactNode }) {
@@ -40,5 +41,5 @@ export function Card({
 
 /** Page content width and padding shared by the module 03 screens. */
 export function Page({ children }: { children: ReactNode }) {
-  return <main className="mx-auto w-full max-w-[1100px] px-4 py-5 sm:px-6 sm:py-8">{children}</main>;
+  return <Main className="mx-auto w-full max-w-[1100px] px-4 py-5 sm:px-6 sm:py-8">{children}</Main>;
 }

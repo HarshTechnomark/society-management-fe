@@ -15,6 +15,7 @@ import { useToast } from '@/components/ui/Toast';
 import { PERMISSIONS } from '@/constants/permissions';
 import { useLoad } from '@/hooks/useLoad';
 import { ApiError } from '@/lib/apiClient';
+import { appConfigStore } from '@/lib/resident/appConfig';
 import { inr, shortDate } from '@/lib/money';
 import { billingResidentService } from '@/services/billingResident.service';
 import { paymentsResidentService as svc } from '@/services/paymentsResident.service';
@@ -49,8 +50,10 @@ export function AutoPayScreen() {
 
 function Inner() {
   const toast = useToast();
-  const list = useLoad(() => svc.mandates(), 'mandates');
-  const dues = useLoad(() => billingResidentService.dues(), 'dues');
+  // the resident app-config already says AutoPay is off: no mandates call (it would answer 422)
+  const off = appConfigStore.get().config?.features.autopay === false;
+  const list = useLoad(() => (off ? Promise.resolve([] as Mandate[]) : svc.mandates()), `mandates-${off}`);
+  const dues = useLoad(() => (off ? Promise.resolve(null) : billingResidentService.dues()), `dues-${off}`);
   const [cancelling, setCancelling] = useState<Mandate | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -78,7 +81,11 @@ function Inner() {
         sub="Let your bank pay your maintenance bill by itself, up to a cap you choose."
       />
       <PayTabs />
-      {list.error != null ? (
+      {off ? (
+        <Card>
+          <EmptyState title="AutoPay is not available" text="Your society does not offer AutoPay yet." />
+        </Card>
+      ) : list.error != null ? (
         <Card>
           {notAvailable(list.error) ? (
             <EmptyState title="AutoPay is not available" text="Your society does not offer AutoPay yet." />
@@ -104,36 +111,7 @@ function Inner() {
               {problem}
             </Alert>
           )}
-          {auth && (
-            <Card title="Approve in your bank app" className="mb-4">
-              <p className="mb-3 text-[14px]">
-                AutoPay starts after you approve it in your UPI or bank app. The request is valid for 48
-                hours.
-              </p>
-              <CheckoutOptions
-                checkout={{
-                  provider: '',
-                  gatewayOrderId: '',
-                  keyId: null,
-                  name: '',
-                  description: '',
-                  methods: [],
-                  upiIntentUrl: auth.upiIntentUrl,
-                  qrPayload: auth.qrPayload,
-                  redirectUrl: auth.redirectUrl,
-                  isFake: !auth.upiIntentUrl && !auth.qrPayload && !auth.redirectUrl,
-                  raw: {},
-                }}
-                expiresAt={auth.expiresAt}
-              />
-              {!auth.upiIntentUrl && !auth.qrPayload && !auth.redirectUrl && (
-                <p className="text-[13.5px] text-muted">Approval is waiting in your bank app.</p>
-              )}
-              <Button className="mt-3" variant="glass" onClick={() => setAuth(null)}>
-                Done
-              </Button>
-            </Card>
-          )}
+          {auth && <MandateAuthCard auth={auth} onDone={() => setAuth(null)} />}
           {(list.data ?? []).length > 0 && (
             <ul aria-label="My AutoPay" className="mb-4 grid gap-3">
               {(list.data ?? []).map(m => {
@@ -217,7 +195,40 @@ function Inner() {
   );
 }
 
-function SetupForm({
+/** After `POST /me/autopay-mandates`: approve the mandate in the UPI or bank app (also used by module 25 `/pay/autopay/new`). */
+export function MandateAuthCard({ auth, onDone }: { auth: MandateCreated; onDone: () => void }) {
+  const none = !auth.upiIntentUrl && !auth.qrPayload && !auth.redirectUrl;
+  return (
+    <Card title="Approve in your bank app" className="mb-4">
+      <p className="mb-3 text-[14px]">
+        AutoPay starts after you approve it in your UPI or bank app. The request is valid for 48 hours.
+      </p>
+      <CheckoutOptions
+        checkout={{
+          provider: '',
+          gatewayOrderId: '',
+          keyId: null,
+          name: '',
+          description: '',
+          methods: [],
+          upiIntentUrl: auth.upiIntentUrl,
+          qrPayload: auth.qrPayload,
+          redirectUrl: auth.redirectUrl,
+          isFake: none,
+          raw: {},
+        }}
+        expiresAt={auth.expiresAt}
+      />
+      {none && <p className="text-[13.5px] text-muted">Approval is waiting in your bank app.</p>}
+      <Button className="mt-3" variant="glass" onClick={onDone}>
+        Done
+      </Button>
+    </Card>
+  );
+}
+
+/** The "Set up AutoPay" form (also used by module 25 `/pay/autopay/new`). */
+export function SetupForm({
   units,
   blocked,
   onCreated,

@@ -4,7 +4,14 @@
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import { authService } from '@/services/auth.service';
-import { configureApiClient, loginUrl, markSignedIn } from '@/lib/apiClient';
+import {
+  ApiError,
+  configureApiClient,
+  loginUrl,
+  markRedirectingToLogin,
+  markSigningOut,
+  markSignedIn,
+} from '@/lib/apiClient';
 import { APP_HOME, setSessionApp } from '@/lib/clientApp';
 import { flow } from '@/lib/authFlow';
 import type { ClientApp, Me } from '@/types/auth';
@@ -14,10 +21,106 @@ let loading: Promise<Me | null> | null = null;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach(l => l());
 
+// ---------------------------------------------------------------- last-known session (offline start)
+
+const SUMMARY_KEY = 'sa_session_summary';
+
+/**
+ * What the app needs to start offline from the service worker's cached screens (module 25 re-check, bug A): user id
+ * and name, the app, active society, memberships, permissions and plan features. No token, no mobile, no e-mail.
+ */
+export function saveSessionSummary(me: Me) {
+  if (me.offline) return;
+  try {
+    localStorage.setItem(
+      SUMMARY_KEY,
+      JSON.stringify({
+        user: { id: me.user.id, name: me.user.name, locale: me.user.locale },
+        clientApp: me.session.clientApp,
+        memberships: me.memberships,
+        activeSocietyId: me.activeSocietyId,
+        permissions: me.permissions,
+        features: me.features,
+      }),
+    );
+  } catch {
+    /* storage blocked: no offline start */
+  }
+}
+
+export function clearSessionSummary() {
+  try {
+    localStorage.removeItem(SUMMARY_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** The last-known session as a `Me` marked `offline`, or null. */
+export function readSessionSummary(): Me | null {
+  try {
+    const raw = localStorage.getItem(SUMMARY_KEY);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as {
+      user: { id: number; name: string | null; locale: string };
+      clientApp: Me['session']['clientApp'];
+      memberships: Me['memberships'];
+      activeSocietyId: number | null;
+      permissions: string[];
+      features: string[];
+    };
+    if (!v?.user?.id) return null;
+    return {
+      user: {
+        id: v.user.id,
+        name: v.user.name,
+        mobile: null,
+        email: null,
+        emailVerified: false,
+        photoFileId: null,
+        locale: v.user.locale ?? 'en-IN',
+        status: 'ACTIVE',
+        hasPassword: false,
+        mfaEnabled: false,
+        mfaMandatory: false,
+        passkeyCount: 0,
+        recoveryCodesRemaining: 0,
+        needsProfile: false,
+        deletionScheduledFor: null,
+        version: 0,
+      },
+      session: {
+        id: 0,
+        clientApp: v.clientApp,
+        authTime: '',
+        idleTimeoutMinutes: 0,
+        stepUpMinutes: 0,
+        absoluteExpiresAt: '',
+        amr: [],
+      },
+      memberships: Array.isArray(v.memberships) ? v.memberships : [],
+      activeSocietyId: v.activeSocietyId ?? null,
+      needsSocietyPick: false,
+      platformRole: null,
+      permissions: Array.isArray(v.permissions) ? v.permissions : [],
+      platformPermissions: [],
+      features: Array.isArray(v.features) ? v.features : [],
+      supportGrant: null,
+      offline: true,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export const sessionStore = {
   get: () => current,
   set(me: Me | null) {
     current = me;
+    if (me) saveSessionSummary(me);
+    // signed in again (same page, no reload): a later expiry may redirect once more
+    if (me && !me.offline) markRedirectingToLogin(false);
+    else clearSessionSummary();
     if (me) markSignedIn(true);
     setSessionApp(me?.session?.clientApp ?? null);
     emit();
@@ -40,7 +143,18 @@ export function loadMe(force = false): Promise<Me | null> {
       setMe(me);
       return me;
     })
-    .catch(() => null)
+    .catch((e: unknown) => {
+      // offline start (no network, not a 401): the last-known session lets the cached screens render
+      const network = e instanceof ApiError && (e.status === 0 || e.code === 'NETWORK_ERROR');
+      if (!network) return null;
+      const snapshot = readSessionSummary();
+      if (snapshot) {
+        current = snapshot;
+        setSessionApp(snapshot.session.clientApp);
+        emit();
+      }
+      return snapshot;
+    })
     .finally(() => {
       loading = null;
     });
@@ -63,6 +177,8 @@ export function landingPath(me: Me, app: ClientApp, next: string | null): string
 }
 
 export async function signOut(reason: 'signedout' | 'idle' | 'expired' = 'signedout') {
+  // polls still in flight get 401 now: they must not turn this into "your session expired"
+  markSigningOut(true);
   try {
     await authService.logout();
   } catch {

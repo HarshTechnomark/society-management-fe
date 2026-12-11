@@ -61,6 +61,15 @@ describe('mappers', () => {
 });
 
 describe('calls', () => {
+  it('does not probe AutoPay when app-config says it is off (no 422 in the console)', async () => {
+    const { appConfigStore } = await import('@/lib/resident/appConfig');
+    const config = { features: { autopay: false } } as never;
+    appConfigStore.set({ config, error: null, key: '101:1' });
+    const api = mockApi({});
+    await expect(svc.autopayAvailable()).resolves.toBe(false);
+    expect(api.calls).toHaveLength(0);
+  });
+
   it('creates an order with an Idempotency-Key and the spec body', async () => {
     const api = mockApi({ 'POST /me/payables/payment-orders': ok(fakeOrderRaw(), 'Payment order created') });
     const o = await svc.createOrder({

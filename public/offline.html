@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en-IN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#143041" />
+    <title>No internet · SocietyApp</title>
+    <link rel="icon" href="/icons/icon.svg" />
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f5efe2;
+        color: #14232c;
+        font-family:
+          Inter,
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          'Noto Sans Devanagari',
+          'Noto Sans Gujarati',
+          sans-serif;
+      }
+      main {
+        max-width: 420px;
+        margin: 24px;
+        padding: 28px;
+        border-radius: 30px;
+        background: #fffaf0;
+        box-shadow: 0 8px 30px rgba(20, 35, 44, 0.12);
+        text-align: center;
+      }
+      h1 {
+        font-size: 1.4rem;
+        margin: 12px 0 8px;
+      }
+      p {
+        line-height: 1.5;
+        margin: 0 0 16px;
+      }
+      a {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        min-width: 44px;
+        padding: 0 20px;
+        margin: 4px;
+        border-radius: 999px;
+        font: inherit;
+        font-weight: 700;
+        text-decoration: none;
+      }
+      a.primary {
+        background: #143041;
+        color: #fdf8ee;
+      }
+      a.sos {
+        background: #b3261e;
+        color: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/icons/icon.svg" alt="" width="64" height="64" />
+      <h1>No internet</h1>
+      <p>SocietyApp needs a connection to open this screen. Screens you opened before still work offline.</p>
+      <a class="primary" href="/resident">Try again</a>
+      <a class="sos" href="tel:112">In an emergency call 112</a>
+    </main>
+    <script>
+      // back online: open the app again, which sends anything waiting in the outbox (module 25, 11.2)
+      window.addEventListener('online', function () {
+        window.location.reload();
+      });
+    </script>
+  </body>
+</html>

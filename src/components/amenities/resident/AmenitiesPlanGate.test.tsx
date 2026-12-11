@@ -1,10 +1,10 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { mockApi, navigationMock, ok, resetAll, sampleMe } from '@/test/helpers';
+import { mockApi, navigationMock, resetAll, sampleMe } from '@/test/helpers';
 import { signInAs } from '@/test/residentsHelpers';
 import { ToastProvider } from '@/components/ui/Toast';
-import { ResidentNav, visibleResidentNav } from '@/components/residents/app/ResidentNav';
-import { setMe } from '@/lib/auth';
+import { visibleDestinations as visibleResidentNav } from '@/components/resident/destinations';
+import { getMe, setMe } from '@/lib/auth';
 import { entitlementsStore } from '@/lib/entitlements';
 import { AmenitiesScreen } from './AmenitiesScreen';
 import { AmenityPlanGate } from './AmenityPlanGate';
@@ -29,30 +29,28 @@ const hrefs = (features: string[]) =>
 
 describe('resident amenities on a plan without amenities', () => {
   it('hides Amenities and My bookings from the menu; keeps them in a read-only downgrade', () => {
-    expect(hrefs([])).not.toContain('/resident/amenities');
-    expect(hrefs([])).not.toContain('/resident/bookings');
-    expect(hrefs([])).toContain('/resident/privacy');
+    expect(hrefs([])).not.toContain('/resident/community/amenities');
+    expect(hrefs([])).not.toContain('/resident/community/bookings');
+    expect(hrefs([])).toContain('/resident/profile/privacy');
     expect(hrefs(['amenities.amenity_catalogue'])).toEqual(
-      expect.arrayContaining(['/resident/amenities', '/resident/bookings']),
+      expect.arrayContaining(['/resident/community/amenities', '/resident/community/bookings']),
     );
     // the loaded entitlements win over /auth/me
     entitled([], ['amenities.amenity_catalogue']);
-    expect(hrefs([])).toContain('/resident/bookings');
+    expect(hrefs([])).toContain('/resident/community/bookings');
     entitled([]);
-    expect(hrefs(['amenities.amenity_catalogue'])).not.toContain('/resident/amenities');
+    expect(hrefs(['amenities.amenity_catalogue'])).not.toContain('/resident/community/amenities');
   });
 
-  it('drops the menu links when the plan loses amenities', async () => {
-    mockApi({ 'GET /auth/apps': ok({ current: 'RESIDENT', available: [] }) });
+  it('drops the menu entries when the plan loses amenities', () => {
     const me = sampleMe({ permissions: PERMS, features: ['amenities.amenity_catalogue'] });
-    me.session.clientApp = 'RESIDENT';
     setMe(me);
     entitled(['amenities.amenity_catalogue']);
-    render(<ResidentNav>page</ResidentNav>);
-    expect(screen.getByRole('link', { name: 'Amenities' })).toBeInTheDocument();
-    act(() => entitled([]));
-    await waitFor(() => expect(screen.queryByRole('link', { name: 'Amenities' })).not.toBeInTheDocument());
-    expect(screen.getByRole('link', { name: 'Privacy' })).toBeInTheDocument();
+    const labels = () => visibleResidentNav(me).map(i => i.label);
+    expect(labels()).toContain('Amenities');
+    entitled([]);
+    expect(labels()).not.toContain('Amenities');
+    expect(labels()).toContain('Privacy');
   });
 
   it('shows the plan card, without calling the API, on a direct visit to each screen', async () => {
@@ -91,6 +89,21 @@ describe('resident amenities on a plan without amenities', () => {
       </AmenityPlanGate>,
     );
     expect(await screen.findByRole('link', { name: 'See plans' })).toBeInTheDocument();
+  });
+
+  it('in the resident app shows a neutral line and no See plans, even to a committee member', async () => {
+    signInAs([...PERMS, 'settings.subscription.view'], []);
+    const me = getMe()!;
+    setMe({ ...me, session: { ...me.session, clientApp: 'RESIDENT' } });
+    mockApi({});
+    render(
+      <AmenityPlanGate>
+        <p>slot picker</p>
+      </AmenityPlanGate>,
+    );
+    expect(await screen.findByText("Not available in your society's plan")).toBeInTheDocument();
+    expect(screen.getByText("Amenities is not part of your society's plan.")).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'See plans' })).toBeNull();
   });
 
   it('opens the screens when amenities are in the plan or read-only after a downgrade', async () => {

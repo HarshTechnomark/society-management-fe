@@ -236,7 +236,8 @@ describe('My meeting (11.2, 8.3)', () => {
 
 describe('venue QR address (BE README Q-FE2)', () => {
   it('renders the meeting screen for /resident/meetings/<id>/check-in and refuses a bad id', async () => {
-    const { default: CheckIn } = await import('@/app/(resident)/resident/meetings/[meetingId]/check-in/page');
+    const { default: CheckIn } =
+      await import('@/app/(resident)/resident/community/meetings/[meetingId]/check-in/page');
     await expect(CheckIn({ params: Promise.resolve({ meetingId: 'x1' }) })).rejects.toThrow();
     const el = await CheckIn({ params: Promise.resolve({ meetingId: '41' }) });
     expect((el.props as { children: { props: { meetingId: number } } }).children.props.meetingId).toBe(41);

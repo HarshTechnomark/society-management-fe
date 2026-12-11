@@ -5,11 +5,24 @@ import { Segments } from '@/components/residents/common';
 import { Button } from '@/components/ui/Button';
 import { useLoad } from '@/hooks/useLoad';
 import { notificationsService } from '@/services/notifications.service';
-import type { NotificationApp } from '@/types/notifications';
+import type { InboxScope, NotificationApp, NotificationItem } from '@/types/notifications';
 import { InboxList } from './InboxList';
 
 /** All notifications of the signed-in person (spec 11.6, 11.7), newest first, with an "Unread" filter and paging. Admin, resident and platform apps share it. */
-export function NotificationsScreen({ app }: { app: NotificationApp }) {
+export function NotificationsScreen({
+  app,
+  onOpenLink,
+  onOtherApp,
+  markRead,
+}: {
+  app: NotificationApp;
+  /** Resident app: open rows through the module 25 deep link router (spec 11.14). */
+  onOpenLink?: (deepLink: string) => void;
+  /** Resident app: rows whose link belongs to the admin, gate or work app (`item.app`). */
+  onOtherApp?: (item: NotificationItem) => void;
+  /** Resident app: marking read waits in the outbox while offline (spec 11.2). */
+  markRead?: (id: number, scope: InboxScope) => Promise<unknown>;
+}) {
   const scope = app === 'PLATFORM' ? 'platform' : 'society';
   const [view, setView] = useState<'ALL' | 'UNREAD'>('ALL');
   const [page, setPage] = useState(1);
@@ -60,6 +73,9 @@ export function NotificationsScreen({ app }: { app: NotificationApp }) {
           error={load.error}
           onRetry={load.reload}
           onRead={() => setTick(t => t + 1)}
+          onOpenLink={onOpenLink}
+          onOtherApp={onOtherApp}
+          markRead={markRead}
         />
         {(load.data?.totalPages ?? 1) > 1 && (
           <nav aria-label="Pages of notifications" className="mt-3 flex items-center justify-between gap-2">

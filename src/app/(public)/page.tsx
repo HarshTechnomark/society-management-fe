@@ -1,5 +1,5 @@
-import { redirect } from 'next/navigation';
+import { RootRedirect } from '@/components/auth/RootRedirect';
 
 export default function Page() {
-  redirect('/login');
+  return <RootRedirect />;
 }

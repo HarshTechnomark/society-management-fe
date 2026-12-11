@@ -143,3 +143,321 @@ body {
     animation: none;
   }
 }
+
+/* Module 25 resident shell: SOS hold ring and the preferences applied to <html> (text size, contrast). */
+@keyframes sos-ring {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.sos-ring circle {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  transform: rotate(-90deg);
+  transform-origin: center;
+  animation: sos-ring linear forwards;
+  animation-duration: inherit;
+}
+html[data-text-size='LARGE'] {
+  font-size: 125%;
+}
+html[data-text-size='LARGE'] body {
+  font-size: 18px;
+}
+html[data-text-size='XLARGE'] {
+  font-size: 150%;
+}
+html[data-text-size='XLARGE'] body {
+  font-size: 21.5px;
+}
+html[data-contrast='high'] .glass {
+  background: var(--glass-solid);
+  backdrop-filter: none;
+  border-color: var(--ink-2);
+}
+
+/*
+ * Module 25 (spec 11.15): Hindi and Marathi (Devanagari) and Gujarati script. Noto Sans Devanagari and Noto Sans
+ * Gujarati are used when the device has them (every Android phone does); no web font is downloaded because the app adds
+ * no dependency and `next/font/google` needs the network at build time. Latin text keeps Inter / the system font.
+ */
+html[lang^='hi'],
+html[lang^='mr'] {
+  --font:
+    Inter, 'Noto Sans Devanagari', 'Nirmala UI', Mangal, system-ui, -apple-system, 'Segoe UI', Roboto,
+    sans-serif;
+}
+html[lang^='gu'] {
+  --font:
+    Inter, 'Noto Sans Gujarati', 'Nirmala UI', Shruti, system-ui, -apple-system, 'Segoe UI', Roboto,
+    sans-serif;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sos-ring circle {
+    /* the ring still shows the 2 s hold, without easing; other shell transitions are removed */
+    animation-timing-function: steps(10, end);
+  }
+}
+
+/*
+ * Module 25 (spec 8.4, 11.15): dark theme of the resident app. `applyPreferences` sets `html[data-theme]` to
+ * `light`, `dark` or `system`; `system` follows the phone (`prefers-color-scheme`). The tokens change, and the few
+ * light surfaces written as fixed utilities (white glass, black/ink tints, navy text) are re-coloured here. Status
+ * chips keep their light background and dark text (readable on both). Unlayered rules, so they win over utilities.
+ */
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --ink: #ece6da;
+  --ink-2: #d4cdc0;
+  --muted: #b2b8bc;
+  --faint: #8f989e;
+  --line: rgba(255, 255, 255, 0.12);
+  --navy: #2b6385;
+  --navy-2: #357297;
+  --gold: #d1b06a;
+  --gold-2: #dcbd7a;
+  --gold-ink: #e2c88c;
+  --glass: rgba(28, 40, 48, 0.62);
+  --glass-2: rgba(32, 46, 55, 0.78);
+  --glass-solid: rgba(24, 34, 41, 0.97);
+  --glass-line: rgba(255, 255, 255, 0.09);
+}
+html[data-theme='dark'] body {
+  background:
+    radial-gradient(120% 60% at 0% 0%, #2a2418 0%, rgba(42, 36, 24, 0) 60%),
+    radial-gradient(90% 50% at 100% 20%, #2b1f1c 0%, rgba(43, 31, 28, 0) 60%),
+    radial-gradient(100% 60% at 50% 100%, #16242a 0%, rgba(22, 36, 42, 0) 70%), #11181d;
+  background-attachment: fixed;
+}
+html[data-theme='dark'] :focus-visible {
+  outline-color: #a9cde3;
+}
+html[data-theme='dark'] input,
+html[data-theme='dark'] textarea,
+html[data-theme='dark'] select {
+  color: var(--ink);
+}
+html[data-theme='dark'] .skeleton {
+  background: rgba(255, 255, 255, 0.1);
+}
+html[data-theme='dark'] .text-navy,
+html[data-theme='dark'] [class~='text-navy'] {
+  color: #a9cde3;
+}
+html[data-theme='dark'] [class~='border-navy'] {
+  border-color: #a9cde3;
+}
+html[data-theme='dark'] [class~='text-ok'] {
+  color: #6fd3a0;
+}
+html[data-theme='dark'] [class~='text-warn'] {
+  color: #f1bb66;
+}
+html[data-theme='dark'] [class~='text-bad'] {
+  color: #ff9a90;
+}
+html[data-theme='dark'] [class~='text-info'] {
+  color: #7cc9ea;
+}
+html[data-theme='dark'] [class~='bg-white'],
+html[data-theme='dark'] [class~='bg-white/90'],
+html[data-theme='dark'] [class~='bg-white/80'],
+html[data-theme='dark'] [class~='bg-white/70'] {
+  background-color: rgba(34, 48, 57, 0.9);
+}
+html[data-theme='dark'] [class~='bg-white/60'],
+html[data-theme='dark'] [class~='bg-white/55'],
+html[data-theme='dark'] [class~='bg-white/50'],
+html[data-theme='dark'] [class~='bg-white/40'] {
+  background-color: rgba(34, 48, 57, 0.62);
+}
+html[data-theme='dark'] [class~='hover:bg-white/80']:hover {
+  background-color: rgba(44, 60, 70, 0.95);
+}
+html[data-theme='dark'] [class~='border-white/80'] {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+html[data-theme='dark'] [class~='bg-black/5'],
+html[data-theme='dark'] [class~='hover:bg-black/5']:hover,
+html[data-theme='dark'] [class~='bg-[rgba(20,35,44,0.05)]'],
+html[data-theme='dark'] [class~='bg-[rgba(20,35,44,0.08)]'] {
+  background-color: rgba(255, 255, 255, 0.07);
+}
+html[data-theme='dark'] [class~='bg-black/10'],
+html[data-theme='dark'] [class~='bg-[rgba(20,35,44,0.1)]'],
+html[data-theme='dark'] [class~='bg-[rgba(20,35,44,0.12)]'] {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+html[data-theme='dark'] [class~='border-[rgba(20,35,44,0.16)]'],
+html[data-theme='dark'] [class~='border-[rgba(20,35,44,0.12)]'],
+html[data-theme='dark'] [class~='border-black/5'] {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+html[data-theme='dark'] [class~='divide-black/5'] > :not(:last-child) {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+@media (prefers-color-scheme: dark) {
+  html[data-theme='system'] {
+    color-scheme: dark;
+    --ink: #ece6da;
+    --ink-2: #d4cdc0;
+    --muted: #b2b8bc;
+    --faint: #8f989e;
+    --line: rgba(255, 255, 255, 0.12);
+    --navy: #2b6385;
+    --navy-2: #357297;
+    --gold: #d1b06a;
+    --gold-2: #dcbd7a;
+    --gold-ink: #e2c88c;
+    --glass: rgba(28, 40, 48, 0.62);
+    --glass-2: rgba(32, 46, 55, 0.78);
+    --glass-solid: rgba(24, 34, 41, 0.97);
+    --glass-line: rgba(255, 255, 255, 0.09);
+  }
+  html[data-theme='system'] body {
+    background:
+      radial-gradient(120% 60% at 0% 0%, #2a2418 0%, rgba(42, 36, 24, 0) 60%),
+      radial-gradient(90% 50% at 100% 20%, #2b1f1c 0%, rgba(43, 31, 28, 0) 60%),
+      radial-gradient(100% 60% at 50% 100%, #16242a 0%, rgba(22, 36, 42, 0) 70%), #11181d;
+    background-attachment: fixed;
+  }
+  html[data-theme='system'] :focus-visible {
+    outline-color: #a9cde3;
+  }
+  html[data-theme='system'] input,
+  html[data-theme='system'] textarea,
+  html[data-theme='system'] select {
+    color: var(--ink);
+  }
+  html[data-theme='system'] .skeleton {
+    background: rgba(255, 255, 255, 0.1);
+  }
+  html[data-theme='system'] .text-navy,
+  html[data-theme='system'] [class~='text-navy'] {
+    color: #a9cde3;
+  }
+  html[data-theme='system'] [class~='border-navy'] {
+    border-color: #a9cde3;
+  }
+  html[data-theme='system'] [class~='text-ok'] {
+    color: #6fd3a0;
+  }
+  html[data-theme='system'] [class~='text-warn'] {
+    color: #f1bb66;
+  }
+  html[data-theme='system'] [class~='text-bad'] {
+    color: #ff9a90;
+  }
+  html[data-theme='system'] [class~='text-info'] {
+    color: #7cc9ea;
+  }
+  html[data-theme='system'] [class~='bg-white'],
+  html[data-theme='system'] [class~='bg-white/90'],
+  html[data-theme='system'] [class~='bg-white/80'],
+  html[data-theme='system'] [class~='bg-white/70'] {
+    background-color: rgba(34, 48, 57, 0.9);
+  }
+  html[data-theme='system'] [class~='bg-white/60'],
+  html[data-theme='system'] [class~='bg-white/55'],
+  html[data-theme='system'] [class~='bg-white/50'],
+  html[data-theme='system'] [class~='bg-white/40'] {
+    background-color: rgba(34, 48, 57, 0.62);
+  }
+  html[data-theme='system'] [class~='hover:bg-white/80']:hover {
+    background-color: rgba(44, 60, 70, 0.95);
+  }
+  html[data-theme='system'] [class~='border-white/80'] {
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+  html[data-theme='system'] [class~='bg-black/5'],
+  html[data-theme='system'] [class~='hover:bg-black/5']:hover,
+  html[data-theme='system'] [class~='bg-[rgba(20,35,44,0.05)]'],
+  html[data-theme='system'] [class~='bg-[rgba(20,35,44,0.08)]'] {
+    background-color: rgba(255, 255, 255, 0.07);
+  }
+  html[data-theme='system'] [class~='bg-black/10'],
+  html[data-theme='system'] [class~='bg-[rgba(20,35,44,0.1)]'],
+  html[data-theme='system'] [class~='bg-[rgba(20,35,44,0.12)]'] {
+    background-color: rgba(255, 255, 255, 0.12);
+  }
+  html[data-theme='system'] [class~='border-[rgba(20,35,44,0.16)]'],
+  html[data-theme='system'] [class~='border-[rgba(20,35,44,0.12)]'],
+  html[data-theme='system'] [class~='border-black/5'] {
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+  html[data-theme='system'] [class~='divide-black/5'] > :not(:last-child) {
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+}
+
+/*
+ * Module 25 browser test (bug 11): Large / Extra large text on a 390 px phone. Tab labels keep a readable size that
+ * fits six columns (hyphenated when a word is still too long); with Extra large the header puts the society and flat
+ * on their own row so the name is not cut to "Sky …".
+ */
+html[data-text-size='LARGE'] [data-testid='resident-tabbar'] a {
+  font-size: 12px;
+}
+html[data-text-size='XLARGE'] [data-testid='resident-tabbar'] a {
+  font-size: 12.5px;
+}
+html[data-text-size='LARGE'] [data-testid='resident-tabbar'] a span,
+html[data-text-size='XLARGE'] [data-testid='resident-tabbar'] a span {
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1000px) {
+  html[data-text-size='XLARGE'] [data-header-row] {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  html[data-text-size='XLARGE'] [data-header-title] {
+    flex-basis: 100%;
+  }
+  html[data-text-size='XLARGE'] [data-header-title] + * {
+    margin-left: auto;
+  }
+  html[data-text-size='XLARGE'] [data-header-logo] {
+    display: none;
+  }
+}
+
+/*
+ * Dark theme, re-check (bug E): the phone header bar and status text written as fixed colours on a transparent
+ * background (a chip with its own light background keeps its dark text).
+ */
+html[data-theme='dark'] [class~='bg-[rgba(251,247,240,0.92)]'] {
+  background-color: rgba(17, 24, 29, 0.92);
+}
+html[data-theme='dark'] [class~='text-[#14583a]']:not([class*='bg-']) {
+  color: #6fd3a0;
+}
+html[data-theme='dark'] [class~='text-[#6f4200]']:not([class*='bg-']) {
+  color: #f1bb66;
+}
+html[data-theme='dark'] [class~='text-[#8a1d17]']:not([class*='bg-']) {
+  color: #ff9a90;
+}
+html[data-theme='dark'] [class~='text-[#0a4a63]']:not([class*='bg-']) {
+  color: #7cc9ea;
+}
+@media (prefers-color-scheme: dark) {
+  html[data-theme='system'] [class~='bg-[rgba(251,247,240,0.92)]'] {
+    background-color: rgba(17, 24, 29, 0.92);
+  }
+  html[data-theme='system'] [class~='text-[#14583a]']:not([class*='bg-']) {
+    color: #6fd3a0;
+  }
+  html[data-theme='system'] [class~='text-[#6f4200]']:not([class*='bg-']) {
+    color: #f1bb66;
+  }
+  html[data-theme='system'] [class~='text-[#8a1d17]']:not([class*='bg-']) {
+    color: #ff9a90;
+  }
+  html[data-theme='system'] [class~='text-[#0a4a63]']:not([class*='bg-']) {
+    color: #7cc9ea;
+  }
+}

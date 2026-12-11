@@ -11,7 +11,7 @@ describe('the single sign-in address', () => {
       '/login/app',
       '/admin/billing/dues',
       '/platform/societies',
-      '/resident/bills',
+      '/resident/pay/invoices',
       '/gate',
       '/work',
     ]) {
@@ -107,5 +107,67 @@ describe('the certificate verification page (module 23)', () => {
     expect(at('https://my.societyapp.in/verifyx').headers.get('x-middleware-rewrite')).toContain(
       '/resident/verifyx',
     );
+  });
+});
+
+describe('the guest pass link (module 25)', () => {
+  it('opens /p/<token> without sign-in or rewriting on every host', () => {
+    for (const host of ['my', 'app', 'admin', 'gate']) {
+      const res = at(`https://${host}.societyapp.in/p/qrTok_123`);
+      expect(res.headers.get('x-middleware-rewrite'), host).toBeNull();
+      expect(res.headers.get('location'), host).toBeNull();
+      expect(res.status, host).toBe(200);
+    }
+  });
+
+  it('still rewrites look-alike resident paths', () => {
+    expect(at('https://my.societyapp.in/profile').headers.get('x-middleware-rewrite')).toContain(
+      '/resident/profile',
+    );
+  });
+});
+
+describe('the resident app route map (module 25)', () => {
+  const location = (res: Response) => {
+    const l = res.headers.get('location');
+    return l ? new URL(l).pathname + new URL(l).search : null;
+  };
+
+  it('serves Home at / and the Pay tab at /pay on the resident host', () => {
+    expect(at('https://my.societyapp.in/').headers.get('x-middleware-rewrite')).toMatch(/\/resident$/);
+    expect(at('https://my.societyapp.in/pay').headers.get('x-middleware-rewrite')).toContain('/resident/pay');
+    expect(at('https://my.societyapp.in/pay/status/77').headers.get('x-middleware-rewrite')).toContain(
+      '/resident/pay/status/77',
+    );
+    expect(at('https://my.societyapp.in/visitors/approval/9').headers.get('x-middleware-rewrite')).toContain(
+      '/resident/visitors/approval/9',
+    );
+  });
+
+  it('keeps the public pay-by-link page and the landing page on the other hosts', () => {
+    expect(at('https://my.societyapp.in/pay/AB12CD34EF').headers.get('x-middleware-rewrite')).toBeNull();
+    expect(at('https://admin.societyapp.in/').headers.get('x-middleware-rewrite')).toBeNull();
+  });
+
+  it('redirects the old resident addresses with 308 and keeps the query', () => {
+    const old = at('https://app.societyapp.in/resident/bills/5123?from=mail');
+    expect(old.status).toBe(308);
+    expect(location(old)).toBe('/resident/pay/invoices/5123?from=mail');
+    const checkIn = at('https://app.societyapp.in/resident/meetings/41/check-in?token=abc');
+    expect(location(checkIn)).toBe('/resident/community/meetings/41/check-in?token=abc');
+    const alert = at('http://localhost:3000/resident/emergency-alert?id=9');
+    expect(location(alert)).toBe('/resident/emergency/9');
+  });
+
+  it('redirects old short addresses on the resident host to the short new address', () => {
+    const res = at('https://my.societyapp.in/notices/12');
+    expect(res.status).toBe(308);
+    expect(location(res)).toBe('/community/notices/12');
+    expect(location(at('https://my.societyapp.in/resident/daily-help/9'))).toBe('/resident/visitors/help/9');
+  });
+
+  it('does not redirect the new addresses', () => {
+    for (const p of ['/resident/pay/invoices/5', '/resident/help/tickets/5', '/resident/community/notices/1'])
+      expect(at(`https://app.societyapp.in${p}`).status, p).toBe(200);
   });
 });
