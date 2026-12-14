@@ -46,6 +46,7 @@ const ST = PERMISSIONS.staff;
 const VN = PERMISSIONS.vendors;
 const GV = PERMISSIONS.governance;
 const DC = PERMISSIONS.documents;
+const CO = PERMISSIONS.community;
 
 /** Links to the admin pages that exist today (modules 02, 03, 05, 07 to 14). */
 export const ADMIN_NAV: NavGroup[] = [
@@ -372,6 +373,26 @@ export const ADMIN_NAV: NavGroup[] = [
         label: 'Documents settings',
         keys: [DC.documents.view, DC.rules.view, DC.compliance.view],
         feature: 'documents.folder_repository',
+      },
+    ],
+  },
+  {
+    // Spec 26 section 11: More › Community (Moderation, Posts, Events, Marketplace, Groups, Lost and found,
+    // Restrictions, Settings as tabs inside). Standard and above; hidden on Starter.
+    title: 'Community',
+    items: [
+      {
+        href: '/admin/community',
+        label: 'Community',
+        keys: [CO.posts.view, CO.events.view],
+        anyFeature: [
+          'community.community_feed',
+          'community.moderation_and_safety_layer',
+          'community.events_with_rsvp',
+          'community.marketplace_and_classifieds',
+          'community.interest_groups_and_clubs',
+          'community.lost_and_found',
+        ],
       },
     ],
   },

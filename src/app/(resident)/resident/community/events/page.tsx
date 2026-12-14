@@ -1,8 +1,8 @@
-import { NotInThisEdition } from '@/components/resident/community/NotInThisEdition';
+import { EventsScreen } from '@/components/community/resident/events/EventScreens';
 
 export const metadata = { title: 'Events' };
 
-/** Spec 11.9: module 26 (Community) is not built yet, so its tile is hidden and this route explains why. */
+/** Spec 26 section 11.3 Resident › Events. */
 export default function Page() {
-  return <NotInThisEdition area="events" />;
+  return <EventsScreen />;
 }

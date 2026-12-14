@@ -1,8 +1,8 @@
-import { NotInThisEdition } from '@/components/resident/community/NotInThisEdition';
+import { FeedScreen } from '@/components/community/resident/feed/FeedScreens';
 
 export const metadata = { title: 'Feed' };
 
-/** Spec 11.9: module 26 (Community) is not built yet, so its tile is hidden and this route explains why. */
+/** Spec 26 section 11.1 Resident › Community › Feed. */
 export default function Page() {
-  return <NotInThisEdition area="feed" />;
+  return <FeedScreen />;
 }

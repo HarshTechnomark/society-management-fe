@@ -4,6 +4,7 @@ import { err, mockApi, navigationMock, resetAll, sampleMe } from '@/test/helpers
 import { appConfigRaw, shellRoutes } from '@/test/residentFixtures';
 import { setMe } from '@/lib/auth';
 import { mapAppConfig } from '@/services/residentMappers';
+import { COMMUNITY_STANDARD, RESIDENT_KEYS, setPlan, signIn } from '@/test/communityFixtures';
 import { COMMUNITY_TILES, CommunityGrid, visibleTiles } from './CommunityGrid';
 
 vi.mock('next/navigation', () => navigationMock());
@@ -42,15 +43,50 @@ describe('Community grid (spec 11.9)', () => {
     expect(screen.queryByTestId('community-tile-elections')).toBeNull();
   });
 
-  it('never shows module 26 tiles, even when the config says they are on', () => {
-    const config = mapAppConfig(
-      appConfigRaw({
-        features: features({ events: true, communityFeed: true, marketplace: true, groups: true }),
+  it('shows the module 26 tiles from app-config features and resident.community.view, first and in spec order', () => {
+    const all = { communityFeed: true, events: true, marketplace: true, groups: true, lostFound: true };
+    const config = mapAppConfig(appConfigRaw({ features: features({ notices: true, ...all }) }));
+    const me = signIn(RESIDENT_KEYS);
+    expect(
+      visibleTiles(config, me)
+        .map(t => t.key)
+        .slice(0, 6),
+    ).toEqual(['feed', 'events', 'marketplace', 'groups', 'lostFound', 'notices']);
+    expect(COMMUNITY_TILES.find(t => t.key === 'lostFound')?.path).toBe('/community/lost-found');
+    // only the areas the API turned on (plan key or read mode, decided by the BE)
+    const some = mapAppConfig(appConfigRaw({ features: features({ communityFeed: true, events: true }) }));
+    expect(visibleTiles(some, me).map(t => t.key)).toEqual(expect.arrayContaining(['feed', 'events']));
+    expect(visibleTiles(some, me).map(t => t.key)).not.toContain('groups');
+  });
+
+  it('hides the module 26 tiles on Starter (features off) and without the permission', async () => {
+    const on = appConfigRaw({
+      features: features({
+        events: true,
+        communityFeed: true,
+        marketplace: true,
+        groups: true,
+        lostFound: true,
       }),
+    });
+    const config = mapAppConfig(on);
+    // Starter: the API turns the features off
+    const starter = mapAppConfig(appConfigRaw({ features: features({ notices: true }) }));
+    const keys = visibleTiles(starter, signIn(RESIDENT_KEYS)).map(t => t.key);
+    for (const k of ['events', 'feed', 'marketplace', 'groups', 'lostFound']) expect(keys).not.toContain(k);
+    setPlan(COMMUNITY_STANDARD);
+    const noKey = signIn(['resident.home.view']);
+    expect(visibleTiles(config, noKey).map(t => t.key)).not.toContain('feed');
+    expect(visibleTiles(config, null).map(t => t.key)).not.toContain('feed');
+    // the grid itself
+    signIn(RESIDENT_KEYS);
+    mockApi(shellRoutes(on));
+    render(<CommunityGrid />);
+    expect(await screen.findByTestId('community-tile-feed')).toHaveAttribute(
+      'href',
+      '/resident/community/feed',
     );
-    const keys = visibleTiles(config).map(t => t.key);
-    for (const k of ['events', 'feed', 'marketplace', 'groups']) expect(keys).not.toContain(k);
-    expect(COMMUNITY_TILES.map(t => t.path).some(p => /events|feed|marketplace|groups/.test(p))).toBe(false);
+    expect(screen.getByTestId('community-tile-lostFound')).toHaveTextContent('Lost and found');
   });
 
   it('finances follow app-config finance.visible and committee follows settings.committeeVisible', () => {

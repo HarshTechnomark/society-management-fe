@@ -53,7 +53,7 @@ history); services `residentPay.service.ts`, `residentVisitors.service.ts`; fixt
 `pay.*`, `visitors.*`.
 
 **Part c: Help, Community, Profile (11.8–11.11)** – `help/` (`HelpHub` wraps `HelpHome`, SOS hold / 5 s countdown / cancel, SOS
-status, `requests/[id]`), `community/CommunityGrid` (module 26 tiles hidden), `profile/` (hub with `AccountActions`, details,
+status, `requests/[id]`), `community/CommunityGrid` (module 26 tiles from `resident.community.view` + plan key, see `src/components/community/README.md`), `profile/` (hub with `AccountActions`, details,
 member, vehicles, move / renovation / transfer requests, language, appearance, about, privacy with data export and deletion,
 notification quick toggles); services `residentHelp.service.ts`, `residentProfile.service.ts`. Keys `help.*`, `community.*`,
 `profile.*`.
@@ -105,7 +105,7 @@ The spec names `next-intl`; we may not add npm dependencies (shared `node_module
   when a file has an extra key, or when arguments differ.
 - **hi-IN, mr-IN and gu-IN were machine-written and need native review.**
 - Namespaces: base owns `tab.*`, `shell.*`, `switcher.*`, `relation.*`, `banner.*`, `closure.*`, `offline.*`, `states.*`, `errors.*`,
-  `push.*`, `help.sos.hold`, `help.call112`, `deepLink.*`, `community.unavailable.*`, `community.area.*`. Parts add `home.*` (a),
+  `push.*`, `help.sos.hold`, `help.call112`, `deepLink.*`, `community.area.*` (module 26 adds the other `community.*` keys). Parts add `home.*` (a),
   `pay.*` / `visitors.*` (b), `help.*` / `community.*` / `profile.*` (c), `pwa.*` (d) in all four files.
 
 ## 5. Rules
@@ -120,7 +120,7 @@ The spec names `next-intl`; we may not add npm dependencies (shared `node_module
 ## 6. Shapes the parts must honour
 
 - App-config `features` keys: BE README 2.2 (incl. `notices`, `meetings`, `groups`, `ruleBook`, `approvalRequests`, `sos`). Module 26
-  keys (`communityFeed`, `events`, `marketplace`, `groups`) and `assistant` are always false.
+  keys (`communityFeed`, `events`, `marketplace`, `groups`) and `assistant` are always false; the module 26 tiles do not read them.
 - `/me/home` cards: BE README 2.1; `snapshot.buildingIssuesOpen` (added field). `layout` card always returned.
 - Search result `deepLink` values are spec paths (`/pay/invoices/:id`, `/community/documents?doc=:id`, …): open them with
   `resolveDeepLink(link).href`.

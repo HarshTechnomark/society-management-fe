@@ -81,12 +81,14 @@ describe('tab visibility from permissions and plan (8.2, BR-25-12)', () => {
     expect(deriveTabs([], {}, false)).toEqual(['HOME', 'PROFILE']);
   });
 
-  it('never turns on module 26 areas and needs both permission and plan', () => {
+  it('turns on module 26 areas from permission and plan, and needs both', () => {
     const f = deriveFeatures(
       ['resident.community.view', 'resident.polls.view'],
       ['community.community_feed', 'governance.polls_engine'],
     );
-    expect(f.communityFeed).toBe(false);
+    expect(f.communityFeed).toBe(true);
+    expect(f.lostFound).toBe(false);
+    expect(deriveFeatures(['resident.polls.view'], ['community.community_feed']).communityFeed).toBe(false);
     expect(f.polls).toBe(true);
     expect(f.elections).toBe(false);
     // any permission of the list is enough

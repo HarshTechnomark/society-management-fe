@@ -1,5 +1,6 @@
 import type { Tone } from '@/components/ui/Chip';
 import type { NotificationApp, NotificationItem } from '@/types/notifications';
+import { communityAdminLink } from '@/components/community/links';
 import { resolveDeepLink } from '@/lib/resident/deepLinks';
 export { ago } from '@/components/approvals/format';
 
@@ -116,6 +117,10 @@ export const adminLink = (deepLink: string | null): string | null => {
   if (REPORTS_SCHEDULES_LINK.test(deepLink)) return '/admin/reports?tab=scheduled';
   // An export link without its job id (older notifications) opens "My exports" on the hub.
   if (/^\/reports\/exports\/?$/.test(deepLink)) return '/admin/reports';
+  // Module 26 (spec 26 section 10): content opens its Community section with the item (`?open=<id>`), moderation
+  // and sanction links open Moderation or Restrictions.
+  const cm = communityAdminLink(deepLink);
+  if (cm) return cm;
   if (deepLink === '/today') return '/admin/today';
   return deepLink === '/admin' || deepLink.startsWith('/admin/')
     ? deepLink

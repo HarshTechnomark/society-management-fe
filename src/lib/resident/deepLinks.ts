@@ -4,6 +4,7 @@
  * A path that is not in the table opens Home, never a 404 page. Absolute (`http(s)://`) and protocol-relative (`//`)
  * values are dropped (no open redirect). `?s=<societyId>&u=<unitId>` are returned separately for the switch rules of 11.12.
  */
+import { communityResidentPath } from '@/components/community/links';
 import { RESIDENT_PREFIX, legacyResidentPath, residentHref } from './routes';
 
 export interface ResolvedLink {
@@ -129,6 +130,12 @@ export function resolveDeepLink(raw: string | null | undefined): ResolvedLink {
   });
   const legacy = (p: string) => legacyResidentPath(p, withQuery('', q, []));
 
+  // Module 26 (spec 26 section 10): `/community/posts/5` → the feed post, `/community/listings/5` → marketplace, ...;
+  // moderation links have no resident screen (unknown: the inbox item stays open).
+  const inner0 = path.startsWith(RESIDENT_PREFIX + '/') ? path.slice(RESIDENT_PREFIX.length) : path;
+  const community = communityResidentPath(inner0, q);
+  if (community === undefined) return { ...home, societyId, unitId };
+  if (community) return at(community, ['postId']);
   // An app path (`/resident/...`): old paths of modules 09-23 move to the route map, new ones stay.
   if (path.startsWith(RESIDENT_PREFIX + '/')) {
     const inner = path.slice(RESIDENT_PREFIX.length);

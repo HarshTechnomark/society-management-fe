@@ -15,6 +15,8 @@ interface Props {
   disableUntilValid?: boolean;
   /** The server's maximum length; when given the field stops there, shows the limit and checks it. Off by default. */
   maxLength?: number;
+  /** The field label; default "Reason" (or "Reason (optional)" with `minLength` 0). */
+  label?: string;
   onCancel: () => void;
   onConfirm: (reason: string) => Promise<void> | void;
 }
@@ -29,6 +31,7 @@ export function ConfirmReason({
   minLength = 5,
   disableUntilValid = false,
   maxLength,
+  label,
   onCancel,
   onConfirm,
 }: Props) {
@@ -77,7 +80,7 @@ export function ConfirmReason({
       }
     >
       <Input
-        label={minLength > 0 ? 'Reason' : 'Reason (optional)'}
+        label={label ?? (minLength > 0 ? 'Reason' : 'Reason (optional)')}
         value={reason}
         onChange={e => setReason(e.target.value)}
         onBlur={() => setTouched(true)}

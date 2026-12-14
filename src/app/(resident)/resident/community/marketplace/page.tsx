@@ -1,8 +1,8 @@
-import { NotInThisEdition } from '@/components/resident/community/NotInThisEdition';
+import { MarketplaceScreen } from '@/components/community/resident/marketplace/MarketplaceScreens';
 
 export const metadata = { title: 'Marketplace' };
 
-/** Spec 11.9: module 26 (Community) is not built yet, so its tile is hidden and this route explains why. */
+/** Spec 26 section 11.4 Resident › Marketplace. */
 export default function Page() {
-  return <NotInThisEdition area="marketplace" />;
+  return <MarketplaceScreen />;
 }

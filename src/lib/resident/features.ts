@@ -15,7 +15,7 @@ const RES = PERMISSIONS.resident;
 /**
  * Mirror of the BE `FEATURES` table (`resident.constants.ts`, README 2.2): a feature is on when the user holds ANY of
  * `perms` and ANY of `ents` is in the plan (`[]` = every plan). Society settings (committee, finances) are not known on
- * the client and count as on; `off` = module not built (26, 30), never on.
+ * the client and count as on; `off` = module not built (30), never on.
  */
 interface Rule {
   perms: string[];
@@ -62,11 +62,12 @@ const FEATURE_RULES: Record<AppFeature, Rule> = {
   buildingIssues: rule([P.helpdesk], ['helpdesk.affected_residents_updates']),
   publicIssueBoard: rule([P.helpdesk], ['helpdesk.public_community_issue_board']),
   qrTicketing: rule([P.helpdeskCreate], ['helpdesk.qr_code_ticketing']),
-  // module 26 is not built: its areas stay off (spec 11.9 "hidden tiles until then")
-  communityFeed: rule([P.community], ['community.community_feed'], true),
-  events: rule([P.community], ['community.events_with_rsvp'], true),
-  marketplace: rule([P.community], [], true),
-  groups: rule([P.community], [], true),
+  // module 26 (BE `resident.constants.ts` FEATURES)
+  communityFeed: rule([P.community], ['community.community_feed']),
+  events: rule([P.community], ['community.events_with_rsvp']),
+  marketplace: rule([P.community], ['community.marketplace_and_classifieds']),
+  groups: rule([P.community], ['community.interest_groups_and_clubs']),
+  lostFound: rule([P.community], ['community.lost_and_found']),
   polls: rule([P.polls], [GOVERNANCE_FEATURE.polls]),
   elections: rule([P.polls], [GOVERNANCE_FEATURE.elections]),
   meetings: rule([P.polls], [GOVERNANCE_FEATURE.meetingScheduler]),
@@ -101,6 +102,9 @@ export const COMMUNITY_FEATURES: AppFeature[] = [
   'surveys',
   'events',
   'communityFeed',
+  'marketplace',
+  'groups',
+  'lostFound',
   'polls',
   'elections',
   'meetings',

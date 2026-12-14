@@ -330,13 +330,20 @@ export function orderTiles(tiles: TodayTile[], layout: TodayLayout): TodayTile[]
 }
 
 /** Today cards (owned by other modules) in the order of each layout (spec 11.1). */
-export const TODAY_CARDS = ['decisions', 'issues', 'collections', 'livePayments', 'gate'] as const;
+export const TODAY_CARDS = [
+  'decisions',
+  'issues',
+  'collections',
+  'livePayments',
+  'gate',
+  'community',
+] as const;
 export type TodayCard = (typeof TODAY_CARDS)[number];
 export const CARD_ORDER: Record<TodayLayout, TodayCard[]> = {
-  TREASURER: ['livePayments', 'collections', 'decisions', 'issues', 'gate'],
-  CHAIRMAN: ['decisions', 'issues', 'collections', 'livePayments', 'gate'],
-  SECURITY: ['gate', 'issues', 'decisions', 'collections', 'livePayments'],
-  ADMIN: ['decisions', 'issues', 'collections', 'livePayments', 'gate'],
+  TREASURER: ['livePayments', 'collections', 'decisions', 'issues', 'gate', 'community'],
+  CHAIRMAN: ['decisions', 'issues', 'community', 'collections', 'livePayments', 'gate'],
+  SECURITY: ['gate', 'issues', 'decisions', 'collections', 'livePayments', 'community'],
+  ADMIN: ['decisions', 'issues', 'community', 'collections', 'livePayments', 'gate'],
 };
 
 /** Polling every 60 s while no realtime client exists (spec 6.4 F03, 11.1). */

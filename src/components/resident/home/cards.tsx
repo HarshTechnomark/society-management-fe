@@ -469,7 +469,9 @@ const upcomingPath = (type: string, id: number) =>
     ? `/community/bookings/${id}`
     : type === 'MEETING'
       ? `/community/meetings/${id}`
-      : '/community/events';
+      : type === 'EVENT'
+        ? `/community/events/${id}`
+        : '/community/events';
 
 export function UpcomingView({ card, tz }: { card: UpcomingCard; tz?: string }) {
   const { t, locale } = useT();

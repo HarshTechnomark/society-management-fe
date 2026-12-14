@@ -1,8 +1,8 @@
-import { NotInThisEdition } from '@/components/resident/community/NotInThisEdition';
+import { GroupsScreen } from '@/components/community/resident/groups/GroupScreens';
 
 export const metadata = { title: 'Groups' };
 
-/** Spec 11.9: module 26 (Community) is not built yet, so its tile is hidden and this route explains why. */
+/** Spec 26 section 11.5 Resident › Groups. */
 export default function Page() {
-  return <NotInThisEdition area="groups" />;
+  return <GroupsScreen />;
 }

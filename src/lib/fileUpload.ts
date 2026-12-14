@@ -35,7 +35,9 @@ export type FilePurpose =
   // module 23: library documents, compliance evidence, indemnity bonds, nomination forms (50 MB, any type);
   // violation evidence (photos, PDF, MP4 up to 25 MB)
   | 'DOCUMENT'
-  | 'RULE_EVIDENCE';
+  | 'RULE_EVIDENCE'
+  // module 26: feed, listing, lost and found and event photos (jpeg / png / webp, 5 MB, EXIF location stripped)
+  | 'COMMUNITY_PHOTO';
 
 export interface FileUploader {
   upload(file: File, purpose: FilePurpose, opts?: UploadOptions): Promise<{ fileId: number }>;

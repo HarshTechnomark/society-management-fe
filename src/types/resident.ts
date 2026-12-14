@@ -41,6 +41,7 @@ export const APP_FEATURE_KEYS = [
   'events',
   'marketplace',
   'groups',
+  'lostFound',
   'notices',
   'polls',
   'elections',

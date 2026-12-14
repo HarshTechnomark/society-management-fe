@@ -1,6 +1,7 @@
 'use client';
 import { useState, type ReactNode } from 'react';
 import { ApprovalsWaitingCard } from '@/components/approvals/home/ApprovalsWaitingCard';
+import { CommunityTodayCard } from '@/components/community/admin/CommunityTodayCard';
 import { ErrorState } from '@/components/common/ErrorState';
 import { IssuesCard } from '@/components/helpdesk/admin/IssuesCard';
 import { ReportIssueModal } from '@/components/helpdesk/admin/ReportIssueModal';
@@ -57,6 +58,8 @@ function card(key: TodayCard, refreshKey: string, tz: string, gate: boolean): Re
       return <LivePaymentsCard refreshKey={refreshKey} tz={tz} />;
     case 'gate':
       return gate ? <GateCard /> : null;
+    case 'community':
+      return <CommunityTodayCard />;
   }
 }
 

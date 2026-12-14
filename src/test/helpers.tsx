@@ -2,6 +2,7 @@ import { resetResidentSession } from '@/services/paymentsResident.service';
 import { resetPaymentsSession } from '@/services/payments.service';
 import { resetCollectionsSession } from '@/services/collections.service';
 import { resetWaterUsageCheck } from '@/components/vendors/me/waterUsageNav';
+import { resetCommunityConfig } from '@/components/community/hooks';
 import { vi } from 'vitest';
 import { localeStore } from '@/lib/i18n/locale';
 import { resetAppConfig } from '@/lib/resident/appConfig';
@@ -105,6 +106,8 @@ export function resetAll() {
   resetAppConfig();
   resetPreferences();
   resetUnits();
+  // module 26: the cached `/community/config`
+  resetCommunityConfig();
   localeStore.set('en-IN');
   router.push.mockReset();
   router.replace.mockReset();
