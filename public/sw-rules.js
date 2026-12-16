@@ -4,7 +4,8 @@
  * vitest suite (`src/lib/resident/pwa/swRules.test.ts`), so the rules are tested as plain functions.
  *
  * Spec 25 section 11.2 (cache allow-list), BR-25-28 (GET only, keyed by user and society, never `no-store`), 11.14
- * (deep links), section 10 (push actions). No `fetch`, `caches` or `clients` in this file.
+ * (deep links), section 10 (push actions). Spec 27 (guard console): gate pages, the gate shell precache, no API cache
+ * for the console, Background Sync tag `sa-gate-sync`. No `fetch`, `caches` or `clients` in this file.
  */
 (function (root) {
   'use strict';
@@ -188,8 +189,128 @@
     return n > 0 ? Math.min(n, 999) : 0;
   }
 
+  // ------------------------------------------------------------------ module 27: the guard console (gate host)
+
+  /** Background Sync tag the console registers after every outbox insert (spec 27 BR-27-33). */
+  var GATE_SYNC_TAG = 'sa-gate-sync';
+
+  /** Pages of every host that are not the console even on the gate host (sign-in, pay links, status, pass links). */
+  var GATE_PUBLIC = [
+    '/login',
+    '/forgot',
+    '/reset',
+    '/setup',
+    '/signup',
+    '/invite',
+    '/verify-email',
+    '/verify',
+    '/support',
+    '/support-handoff',
+    '/status',
+    '/pay',
+    '/p',
+  ];
+
+  function isGateHost(hostname) {
+    return /^gate\./.test(hostname || '');
+  }
+
+  /**
+   * True for a page of the guard console: any non-public page on the `gate.` host (the proxy serves `/` and
+   * `/vehicles` from the `/gate` group), and `/gate/...` on the single sign-in address and localhost.
+   */
+  function isGatePage(pathname, hostname) {
+    if (pathname === '/gate' || pathname.indexOf('/gate/') === 0) return true;
+    if (!isGateHost(hostname)) return false;
+    return !GATE_PUBLIC.some(function (p) {
+      return pathname === p || pathname.indexOf(p + '/') === 0;
+    });
+  }
+
+  /** The console shell page the offline navigation falls back to (spec 27 BR-27-1). */
+  function gateShellUrl(hostname) {
+    return isGateHost(hostname) ? '/' : '/gate';
+  }
+
+  /**
+   * Cached pages a console navigation falls back to offline, in order (spec 27 BR-27-1): the gate host serves the
+   * console at `/` (and `/gate/...` addresses work there too), other hosts at `/gate`.
+   */
+  function gateShellUrls(hostname) {
+    return isGateHost(hostname) ? ['/', '/gate'] : ['/gate'];
+  }
+
+  /** At most this many files are warmed from one console tab. */
+  var GATE_WARM_MAX = 400;
+
+  /**
+   * The files a console tab loaded before the worker controlled it (`GATE_WARM` message), to cache now so the next
+   * offline start or reload opens the console: same-origin built chunks (`/_next/static/...`), the manifest and
+   * icons, and console pages (without query). Anything else (API, other apps, other origins) is dropped.
+   */
+  function gateWarmList(urls, origin, hostname) {
+    var out = [];
+    var seen = {};
+    (urls || []).forEach(function (raw) {
+      if (out.length >= GATE_WARM_MAX || typeof raw !== 'string') return;
+      var u;
+      try {
+        u = new URL(raw);
+      } catch {
+        return;
+      }
+      if (u.origin !== origin) return;
+      var p = u.pathname;
+      var href = null;
+      if (p.indexOf('/_next/static/') === 0) href = u.href;
+      else if (p === '/gate.webmanifest' || p.indexOf('/icons/') === 0) href = origin + p;
+      else if (p.indexOf('/api/') !== 0 && p.indexOf('/_next/') !== 0 && isGatePage(p, hostname))
+        href = origin + p;
+      if (href && !seen[href]) {
+        seen[href] = true;
+        out.push(href);
+      }
+    });
+    return out;
+  }
+
+  /** Files precached at install: the module 25 list everywhere, plus the console shell on the gate host. */
+  function precacheFor(hostname) {
+    if (!isGateHost(hostname)) return PRECACHE;
+    return PRECACHE.concat(['/', '/gate.webmanifest', '/icons/icon-maskable-512.png']);
+  }
+
+  /**
+   * API calls of the console are never cached by the worker (BR-27-1; its data lives in encrypted IndexedDB): the
+   * worker runs on the gate host, or the request comes from a `/gate` page (single sign-in address, localhost).
+   */
+  function isGateRequest(swHostname, referrer) {
+    if (isGateHost(swHostname)) return true;
+    if (!referrer) return false;
+    try {
+      var p = new URL(referrer).pathname;
+      return p === '/gate' || p.indexOf('/gate/') === 0;
+    } catch {
+      return false;
+    }
+  }
+
+  /** The message posted to the open console tabs when Background Sync fires, or null for another tag. */
+  function syncMessageFor(tag) {
+    return tag === GATE_SYNC_TAG ? { type: 'GATE_SYNC', tag: tag } : null;
+  }
+
   var api = {
     VERSION: VERSION,
+    GATE_SYNC_TAG: GATE_SYNC_TAG,
+    isGateHost: isGateHost,
+    isGatePage: isGatePage,
+    gateShellUrl: gateShellUrl,
+    gateShellUrls: gateShellUrls,
+    gateWarmList: gateWarmList,
+    precacheFor: precacheFor,
+    isGateRequest: isGateRequest,
+    syncMessageFor: syncMessageFor,
     ALLOW: ALLOW,
     PRECACHE: PRECACHE,
     APPS: APPS,

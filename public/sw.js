@@ -10,6 +10,11 @@
  * fails), update flow (a new worker waits while a resident tab is open; the page shows "A new version is ready"),
  * push click → the resident deep link router, visitor Allow / Deny actions, `pushsubscriptionchange`, and clearing
  * every cache on logout and society switch (BR-25-28). Pure rules live in `sw-rules.js`.
+ *
+ * Module 27 (guard console, `gate.` host; registered by the console shell, `src/lib/gate/swRegister.ts`): precaches
+ * the console shell, caches the chunks and pages a console tab loaded (`GATE_WARM`), navigations of console pages
+ * fall back to the cached page or shell offline, console API calls are never cached, and Background Sync
+ * `sa-gate-sync` posts `GATE_SYNC` to the open console tabs (the engine then runs its sync loop).
  */
 /* global importScripts */
 importScripts('/sw-rules.js');
@@ -59,7 +64,12 @@ self.addEventListener('install', function (event) {
     (async function () {
       try {
         var c = await caches.open(R.shellCacheName());
-        await c.addAll(R.PRECACHE);
+        // one by one: a missing icon must not drop the console shell
+        await Promise.all(
+          R.precacheFor(self.location.hostname).map(function (u) {
+            return c.addAll([u]).catch(function () {});
+          }),
+        );
       } catch {
         /* a missing file must not block push */
       }
@@ -106,11 +116,33 @@ self.addEventListener('message', function (event) {
         ? { userId: Number(msg.userId), societyId: Number(msg.societyId) || 0, apiBase: msg.apiBase || null }
         : null;
     event.waitUntil(writeScope(next));
+  } else if (msg.type === 'GATE_WARM') {
+    // module 27: the console tab tells what it loaded before this worker controlled it
+    event.waitUntil(warmGate(msg.urls));
   } else if (msg.type === 'CLEAR') {
     // logout and society switch (BR-25-28)
     event.waitUntil(Promise.all([clearApiCaches(), msg.keepScope ? null : writeScope(null)]));
   }
 });
+
+/** Caches the console files a tab loaded (chunks, pages), so a reload without internet opens the console. */
+async function warmGate(urls) {
+  try {
+    var list = R.gateWarmList(urls, self.location.origin, self.location.hostname);
+    var cache = await caches.open(R.shellCacheName());
+    for (var i = 0; i < list.length; i++) {
+      if (await cache.match(list[i])) continue;
+      try {
+        var res = await fetch(list[i], { credentials: 'same-origin' });
+        if (res && res.ok && !res.redirected) await cache.put(list[i], res);
+      } catch {
+        /* offline or gone: the next load tries again */
+      }
+    }
+  } catch {
+    /* no Cache Storage */
+  }
+}
 
 // ------------------------------------------------------------------ fetch
 
@@ -121,8 +153,11 @@ async function broadcast(message) {
   });
 }
 
-/** Navigation: network first with a 3 s timeout, then the cached page, the cached Home shell, the offline page. */
-async function navigate(event) {
+/**
+ * Navigation: network first with a 3 s timeout, then the cached page, the cached Home shell (resident) or console
+ * shell (`gate`, module 27), the offline page.
+ */
+async function navigate(event, gate) {
   var req = event.request;
   var cache = await caches.open(R.shellCacheName());
   var network = fetch(req).then(function (res) {
@@ -144,16 +179,29 @@ async function navigate(event) {
     /* offline: fall back below */
   }
   var origin = self.location.origin;
-  var cached =
-    (await cache.match(req.url)) ||
-    (await cache.match(origin + '/resident')) ||
-    (await cache.match(origin + '/'));
+  var cached = gate
+    ? await gateShell(cache, req.url, origin)
+    : (await cache.match(req.url)) ||
+      (await cache.match(origin + '/resident')) ||
+      (await cache.match(origin + '/'));
   if (cached) return cached;
   try {
     return await network;
   } catch {
     return (await cache.match('/offline.html')) || Response.error();
   }
+}
+
+/** The cached console page itself, else the cached console shell (any `/gate/...` address opens the console). */
+async function gateShell(cache, url, origin) {
+  var hit = await cache.match(url);
+  if (hit) return hit;
+  var shells = R.gateShellUrls(self.location.hostname);
+  for (var i = 0; i < shells.length; i++) {
+    hit = await cache.match(origin + shells[i]);
+    if (hit) return hit;
+  }
+  return null;
 }
 
 /** Built JS / CSS chunks: cache first (their names change with every build). */
@@ -213,15 +261,25 @@ self.addEventListener('fetch', function (event) {
   var url = new URL(req.url);
   var sameOrigin = url.origin === self.location.origin;
   if (req.mode === 'navigate') {
-    if (sameOrigin && R.isResidentPage(url.pathname, url.hostname)) event.respondWith(navigate(event));
+    if (sameOrigin && R.isResidentPage(url.pathname, url.hostname)) event.respondWith(navigate(event, false));
+    else if (sameOrigin && R.isGatePage(url.pathname, url.hostname)) event.respondWith(navigate(event, true));
     return;
   }
   if (sameOrigin && url.pathname.indexOf('/_next/static/') === 0) {
     event.respondWith(staticAsset(req));
     return;
   }
+  // the guard console keeps its data in encrypted IndexedDB: its API calls always go to the network (module 27)
+  if (R.isGateRequest(self.location.hostname, req.referrer)) return;
   var rule = R.cacheRuleFor(req.method, req.url);
   if (rule) event.respondWith(apiRead(event, rule));
+});
+
+// ------------------------------------------------------------------ background sync (module 27, BR-27-33)
+
+self.addEventListener('sync', function (event) {
+  var msg = R.syncMessageFor(event.tag);
+  if (msg) event.waitUntil(broadcast(msg));
 });
 
 // ------------------------------------------------------------------ push

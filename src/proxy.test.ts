@@ -171,3 +171,21 @@ describe('the resident app route map (module 25)', () => {
       expect(at(`https://app.societyapp.in${p}`).status, p).toBe(200);
   });
 });
+
+describe('the guard console host (module 27)', () => {
+  it('serves the console at / on the gate host', () => {
+    expect(at('https://gate.societyapp.in/').headers.get('x-middleware-rewrite')).toMatch(/\/gate$/);
+  });
+
+  it('keeps the gate pages and the public pages as they were', () => {
+    expect(at('https://gate.societyapp.in/gate/vehicles').headers.get('x-middleware-rewrite')).toBeNull();
+    expect(at('https://gate.societyapp.in/vehicles').headers.get('x-middleware-rewrite')).toContain(
+      '/gate/vehicles',
+    );
+    expect(at('https://gate.societyapp.in/login').headers.get('x-middleware-rewrite')).toBeNull();
+  });
+
+  it('leaves / of the other role hosts alone', () => {
+    expect(at('https://admin.societyapp.in/').headers.get('x-middleware-rewrite')).toBeNull();
+  });
+});

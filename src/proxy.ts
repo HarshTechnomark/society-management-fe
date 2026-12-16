@@ -103,6 +103,11 @@ export function proxy(req: NextRequest) {
       return NextResponse.rewrite(url);
     }
   }
+  // gate.societyapp.in: `/` is the guard console (module 27, BR-27-1 `start_url: /`), not the sign-in redirect.
+  if (prefix === '/gate' && url.pathname === '/') {
+    url.pathname = prefix;
+    return NextResponse.rewrite(url);
+  }
   // Files of `public/` are served as they are on every host; app routes never end in a file extension.
   if (STATIC_FILE.test(url.pathname)) return NextResponse.next();
   // Public pages (login and so on) are shared by every host and are not rewritten.

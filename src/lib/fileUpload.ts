@@ -37,7 +37,9 @@ export type FilePurpose =
   | 'DOCUMENT'
   | 'RULE_EVIDENCE'
   // module 26: feed, listing, lost and found and event photos (jpeg / png / webp, 5 MB, EXIF location stripped)
-  | 'COMMUNITY_PHOTO';
+  | 'COMMUNITY_PHOTO'
+  // module 27: guard console visitor photos (engine media queue) and evidence
+  | 'VISITOR_PHOTO';
 
 export interface FileUploader {
   upload(file: File, purpose: FilePurpose, opts?: UploadOptions): Promise<{ fileId: number }>;

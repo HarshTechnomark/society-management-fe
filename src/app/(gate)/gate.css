@@ -1,0 +1,215 @@
+/*
+ * Guard console theme tokens (spec 27 BR-27-56, BR-27-57, BR-27-63). The shell root carries `data-gate-theme`
+ * (`hc` default, `day`, `night`); the text size is the root font size (set by the shell), so every `rem` scales.
+ * Components use the variables through Tailwind arbitrary values, e.g. `bg-[var(--g-surface)] text-[var(--g-fg)]`,
+ * or the `g-*` classes below. Status is never colour only: always an icon and a word too.
+ */
+.gate-root {
+  --g-bg: #f4f1ea;
+  --g-surface: #ffffff;
+  --g-surface-2: #ece7dc;
+  --g-fg: #14232c;
+  --g-muted: #4a5860;
+  --g-line: rgba(20, 35, 44, 0.18);
+  --g-border-w: 1px;
+  --g-accent: #143041;
+  --g-accent-fg: #ffffff;
+  --g-ok: #1b7448;
+  --g-warn: #8f5600;
+  --g-bad: #b3261e;
+  --g-info: #0b5c7a;
+  --g-ok-bg: #e3f3e9;
+  --g-warn-bg: #fff1d6;
+  --g-bad-bg: #fde6e4;
+  --g-info-bg: #e1f0f6;
+  --g-focus: #0b5c7a;
+  --g-tap: 3rem; /* 48 px at Normal */
+  --g-primary-h: 4.5rem; /* 72 px tablet */
+  --g-gap: 0.75rem; /* 12 px */
+
+  min-height: 100dvh;
+  background: var(--g-bg);
+  color: var(--g-fg);
+  line-height: 1.4; /* matras are not clipped (BR-27-55) */
+  font-variant-numeric: lining-nums;
+  touch-action: manipulation;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.gate-root input,
+.gate-root textarea,
+.gate-root [contenteditable='true'] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* High contrast (default at the gate): day colours with 7:1 text and thicker borders. */
+.gate-root[data-gate-theme='hc'] {
+  --g-bg: #ffffff;
+  --g-surface: #ffffff;
+  --g-surface-2: #f0f0f0;
+  --g-fg: #000000;
+  --g-muted: #1f1f1f;
+  --g-line: #000000;
+  --g-border-w: 2px;
+  --g-accent: #002b45;
+  --g-ok: #0a4d2b;
+  --g-warn: #5c3700;
+  --g-bad: #8a0f0a;
+  --g-info: #003a52;
+  --g-focus: #000000;
+}
+.gate-root[data-gate-theme='night'] {
+  color-scheme: dark;
+  --g-bg: #0e1418;
+  --g-surface: #172127;
+  --g-surface-2: #1f2c34;
+  --g-fg: #ece6da;
+  --g-muted: #b2b8bc;
+  --g-line: rgba(255, 255, 255, 0.2);
+  --g-accent: #2b6385;
+  --g-ok: #6fd3a0;
+  --g-warn: #f0bd5d;
+  --g-bad: #ff8a80;
+  --g-info: #7cc7e6;
+  --g-ok-bg: #12301f;
+  --g-warn-bg: #33270e;
+  --g-bad-bg: #3a1513;
+  --g-info-bg: #0f2a36;
+  --g-focus: #ffd166;
+}
+
+@media (max-width: 640px) {
+  .gate-root {
+    --g-primary-h: 3.5rem; /* 56 px phone */
+  }
+}
+
+.gate-root :focus-visible {
+  outline: 3px solid var(--g-focus);
+  outline-offset: 2px;
+}
+
+/* Targets: at least 48 x 48 px; primary buttons 72 / 56 px; tiles at least 160 x 140 px; 12 px gaps (BR-27-57). */
+.g-btn {
+  display: inline-flex;
+  min-height: var(--g-tap);
+  min-width: var(--g-tap);
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.875rem;
+  border: var(--g-border-w) solid var(--g-line);
+  background: var(--g-surface);
+  color: var(--g-fg);
+  padding: 0 1rem;
+  font-weight: 600;
+}
+.g-btn-primary {
+  min-height: var(--g-primary-h);
+  border-color: var(--g-accent);
+  background: var(--g-accent);
+  color: var(--g-accent-fg);
+  font-size: 1.25rem;
+}
+/*
+ * BR-27-4: keys of the console's own keypads are 80 px. Unlayered like .g-btn (a Tailwind min-h utility would lose to
+ * it); on a narrow phone the largest size that still fits three keys and the gaps across the screen.
+ */
+.g-key {
+  min-height: min(5rem, calc((100vw - 4rem) / 3));
+  min-width: min(5rem, calc((100vw - 4rem) / 3));
+}
+.g-tile {
+  display: flex;
+  min-height: 8.75rem;
+  min-width: 10rem;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  border-radius: 1.25rem;
+  border: var(--g-border-w) solid var(--g-line);
+  background: var(--g-surface);
+  padding: 1rem;
+  text-align: left;
+}
+.g-grid {
+  display: grid;
+  gap: var(--g-gap);
+  grid-template-columns: repeat(var(--g-cols, 4), minmax(0, 1fr));
+}
+@media (max-width: 640px) {
+  .g-grid {
+    grid-template-columns: repeat(min(var(--g-cols, 4), 2), minmax(0, 1fr));
+  }
+}
+.g-chip {
+  display: inline-flex;
+  min-height: 2rem;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 999px;
+  border: var(--g-border-w) solid var(--g-line);
+  padding: 0 0.625rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* a chip inside a narrow tile (390 px phone): it wraps instead of widening the page */
+.g-chip-wrap {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+}
+.g-tone-ok {
+  color: var(--g-ok);
+  background: var(--g-ok-bg);
+}
+.g-tone-amber {
+  color: var(--g-warn);
+  background: var(--g-warn-bg);
+}
+.g-tone-red {
+  color: var(--g-bad);
+  background: var(--g-bad-bg);
+}
+.g-tone-blue {
+  color: var(--g-info);
+  background: var(--g-info-bg);
+}
+.g-tone-muted {
+  color: var(--g-muted);
+  background: var(--g-surface-2);
+}
+.g-dot {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+/* Hidden but kept mounted under the Lock screen (state survives an idle lock). */
+.g-under-lock {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gate-root *,
+  .gate-root *::before,
+  .gate-root *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.gate-root[data-gate-motion='off'] *,
+.gate-root[data-gate-motion='off'] *::before,
+.gate-root[data-gate-motion='off'] *::after {
+  animation: none !important;
+  transition: none !important;
+}
