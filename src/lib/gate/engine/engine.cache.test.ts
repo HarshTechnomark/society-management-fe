@@ -10,6 +10,7 @@ import {
   makeBootstrap,
   makeConfig,
   makeHarness,
+  ok,
   T0,
   waitFor,
   type Harness,
@@ -602,5 +603,46 @@ describe('conflict handlers (5.9)', () => {
     });
     expect(rows[1]).toMatchObject({ status: 'CONFLICT', resultCode: 'EXIT_DUPLICATE' });
     expect(h.engine.getState().counts).toMatchObject({ conflict: 1, rejected: 1, failed: 1 });
+  });
+
+  it('offline staff IN twice → SUPERSEDED when the open visit began earlier, else a failure item (27.5)', async () => {
+    h = await makeHarness();
+    const inAt = (ms: number) => new Date(ms).toISOString();
+    const staffIn = (personId: number) =>
+      h.engine.recordEvent('STAFF_ENTRY', {
+        clientEventId: '',
+        personType: 'HELP',
+        personId,
+        method: 'GUARD_SEARCH',
+        direction: 'IN',
+        occurredAt: new Date(Date.now()).toISOString(),
+      });
+    const [a, b] = await offlineRecord(h, async () => [await staffIn(7), await staffIn(8)]);
+    h.server.when(r => r.path === '/gate/staff/entries', fail(409, 'ALREADY_INSIDE'), 2);
+    h.server.when(
+      r => r.path === '/gate/staff/inside',
+      ok({
+        staff: [],
+        help: [
+          { personId: 7, name: 'A', inAt: inAt(Date.now() - 60_000) },
+          { personId: 8, name: 'B', inAt: inAt(Date.now() + 60_000) },
+        ],
+      }),
+      2,
+    );
+    await h.engine.syncNow();
+    await h.engine.syncNow();
+    const rows = await h.engine.listOutbox();
+    expect(rows.find(r => r.clientEventId === a.clientEventId)).toMatchObject({
+      status: 'SUPERSEDED',
+      resultCode: 'STAFF_ALREADY_INSIDE',
+    });
+    expect(rows.find(r => r.clientEventId === b.clientEventId)).toMatchObject({
+      status: 'REJECTED',
+      resultCode: 'ALREADY_INSIDE',
+    });
+    // the lane B body carries its own clientEventId (module 20 replay key)
+    const sent = h.server.callsTo('/gate/staff/entries', 'POST');
+    expect((sent[0].body as { clientEventId: string }).clientEventId).toBe(a.clientEventId);
   });
 });

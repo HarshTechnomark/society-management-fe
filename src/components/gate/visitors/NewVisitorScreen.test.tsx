@@ -4,7 +4,7 @@ import { ApiError } from '@/lib/apiClient';
 import { offlineHash } from '@/lib/gate/crypto';
 import { GatePhotoUploadError } from '@/lib/gate/errors';
 import type { BootstrapUnit } from '@/types/gate';
-import { navigationMock, router } from '@/test/helpers';
+import { navigationMock, router, search } from '@/test/helpers';
 import { renderGate, testDevice, testEngine, testEntry, testSettings } from '../home/testing';
 import { NewVisitorScreen } from './NewVisitorScreen';
 
@@ -342,5 +342,68 @@ describe('New Visitor: recent visitors and errors', () => {
     expect(err).toHaveTextContent('This flat is not active. Pick another flat.');
     expect(err).toHaveTextContent('Reference: req_9');
     expect(err).not.toHaveTextContent('raw server text');
+  });
+});
+
+describe('New Visitor: Edit and resubmit from the Failure Queue (BR-27-31)', () => {
+  it('opens prefilled; saving records a new event with the first time and discards the refused one', async () => {
+    const engine = testEngine({ online: false, cache: { units } });
+    engine.fake.items.push({
+      seq: 7,
+      clientEventId: 'old-1',
+      type: 'VISITOR_ENTRY_CREATE',
+      lane: 'A',
+      status: 'REJECTED',
+      attempts: 1,
+      deviceRecordedAt: '2026-12-15T04:30:00.000Z',
+      recordedByUserId: null,
+      resultCode: 'UNIT_NOT_FOUND',
+      resultEntityId: null,
+      timeSuspect: false,
+      payload: {
+        clientEventId: 'old-1',
+        deviceRecordedAt: '2026-12-15T04:30:00.000Z',
+        visitorType: 'CAB',
+        name: 'Sunil Driver',
+        mobile: '9876543678',
+        destination: 'UNIT',
+        unitIds: [99],
+        purpose: 'Pickup',
+        admitMode: 'PHONE_APPROVED',
+        decidedByName: 'Neha',
+      },
+    });
+    search.current = new URLSearchParams('resend=old-1');
+    try {
+      renderGate(<NewVisitorScreen />, {}, engine);
+      expect(await screen.findByTestId('gate-resend-note')).toHaveTextContent(
+        'fixing an entry that was refused',
+      );
+      await waitFor(() => expect(nameInput()).toHaveValue('Sunil Driver'));
+      expect(mobileInput()).toHaveValue('9876543678');
+      expect(screen.getByRole('radio', { name: /Cab/ })).toHaveAttribute('aria-checked', 'true');
+      // the flat that is gone is not offered: the guard picks the right one
+      expect(screen.queryByTestId('gate-flat-picked')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /^A/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'A-101' }));
+      fireEvent.click(screen.getByRole('button', { name: /Approved on phone/ }));
+      fireEvent.change(screen.getByRole('textbox', { name: 'Name of the resident who said yes' }), {
+        target: { value: 'Neha Shah' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Approved on phone/ }));
+      await waitFor(() =>
+        expect(engine.fake.items.find(i => i.clientEventId === 'old-1')?.status).toBe('DISCARDED'),
+      );
+      const fresh = engine.fake.items.find(i => i.clientEventId !== 'old-1')!;
+      expect(fresh).toMatchObject({
+        type: 'VISITOR_ENTRY_CREATE',
+        status: 'PENDING',
+        deviceRecordedAt: '2026-12-15T04:30:00.000Z',
+        payload: { name: 'Sunil Driver', unitIds: [11], visitorType: 'CAB', purpose: 'Pickup' },
+      });
+      expect(fresh.payload.deviceRecordedAt).toBe('2026-12-15T04:30:00.000Z');
+    } finally {
+      search.current = new URLSearchParams();
+    }
   });
 });

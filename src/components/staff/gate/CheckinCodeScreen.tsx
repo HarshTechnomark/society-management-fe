@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import { GateLink as Link } from '@/components/gate/shell/GateLink';
 import { useCallback, useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Page } from '@/components/common/PageHead';

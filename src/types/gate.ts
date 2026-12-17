@@ -131,7 +131,28 @@ export interface ShiftLoginResult {
     startedAt: string | null;
   };
   me: { id: number; name: string };
-  pendingHandover: { fromShiftId: number; fromGuard: string } | null;
+  pendingHandover: PendingHandoverInfo | null;
+}
+/** Shift snapshot at handover (module 17 `POST /gate/shift/end` answer; gate-console README 11.3). */
+export interface HandoverSnapshot {
+  insideCount: number;
+  waitingCount: number;
+  deliveriesAtGate: number;
+  openIncidents: number;
+  keysOut: number;
+}
+/**
+ * `pendingHandover` of the shift login (D26, 27.7 adds the summary fields). Not re-readable later: the console keeps
+ * it in memory and sealed in `drafts` until acknowledged.
+ */
+export interface PendingHandoverInfo {
+  fromShiftId: number;
+  fromGuard: string;
+  endedAt?: string;
+  handoverNote?: string | null;
+  handoverChecklist?: HandoverChecklist | null;
+  handoverSnapshot?: HandoverSnapshot | null;
+  handedToMe?: boolean;
 }
 export interface SetPinBody {
   pin: string;
@@ -150,7 +171,7 @@ export interface ShiftEndBody extends OfflineMeta {
 export interface ShiftEndResult {
   shiftId: number;
   endedAt: string;
-  handoverSnapshot: unknown;
+  handoverSnapshot: HandoverSnapshot | null;
 }
 
 // ------------------------------------------------------------------ bootstrap and summary (module 17 8.12.1, 8.12.2)
@@ -524,6 +545,7 @@ export const LANE_B_TYPES = [
   'BUILDING_ISSUE',
   'GUEST_PARKING_CHECK_OUT',
   'PARKING_VIOLATION',
+  'EMERGENCY_RESPONSE',
 ] as const;
 export type LaneBType = (typeof LANE_B_TYPES)[number];
 /** Lane B bodies belong to modules 15, 17, 19 and 20; the console keeps them opaque except the shift end. */
@@ -533,6 +555,14 @@ export interface LaneBPayloads {
   BUILDING_ISSUE: Record<string, unknown>;
   GUEST_PARKING_CHECK_OUT: Record<string, unknown>;
   PARKING_VIOLATION: Record<string, unknown>;
+  /** Roll-call answer (module 16, BR-27-68): `targetId` = broadcast id; Idempotency-Key = `clientEventId`. */
+  EMERGENCY_RESPONSE: EmergencyResponseBody;
+}
+export interface EmergencyResponseBody {
+  status: 'SAFE' | 'NEED_HELP';
+  unitId: number;
+  peopleCount?: number;
+  note?: string;
 }
 
 /** Everything the outbox can hold. */
@@ -570,6 +600,7 @@ export const OUTBOX_ROUTES: Record<OutboxItemType, { path: string; idempotent: b
   BUILDING_ISSUE: { path: '/gate/building-issues', idempotent: true },
   GUEST_PARKING_CHECK_OUT: { path: '/gate/parking/guest-sessions/:id/check-out', idempotent: true },
   PARKING_VIOLATION: { path: '/gate/parking/violations', idempotent: true },
+  EMERGENCY_RESPONSE: { path: '/gate/emergency-broadcasts/:id/responses', idempotent: true },
 };
 /** BR-27-24: always sent at once, ahead of the backlog. Walk-in REQUEST_APPROVAL is never queued (BR-27-25). */
 export const PRIORITY_TYPES: readonly OutboxItemType[] = ['SOS_RAISE', 'SOS_ACK', 'SOS_RESOLVE'];

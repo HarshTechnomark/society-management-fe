@@ -1,5 +1,7 @@
 'use client';
 import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { HomeButton } from '@/components/gate/shell/GateLink';
 import { Pager, useServerList } from '@/components/billing/useServerList';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
@@ -38,7 +40,16 @@ export function GateReportViolationScreen() {
   );
 }
 
+/** `?regNo=` from the vehicle lookup, cleaned to plate characters. */
+export const plateFromQuery = (v: string | null): string =>
+  (v ?? '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9 ]/g, '')
+    .trim()
+    .slice(0, 16);
+
 function Inner() {
+  const startPlate = plateFromQuery(useSearchParams().get('regNo'));
   const [formKey, setFormKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<Banner | null>(null);
@@ -92,6 +103,9 @@ function Inner() {
 
   return (
     <Page>
+      <div className="mb-3">
+        <HomeButton />
+      </div>
       <PageHead title="Report violation" sub="Take a photo, note the plate and where it is parked." />
       {banner && (
         <div
@@ -106,6 +120,7 @@ function Inner() {
         <ViolationForm
           key={formKey}
           types={VIOLATION_TYPES}
+          defaultPlate={formKey === 0 ? startPlate : undefined}
           busy={busy}
           submitLabel="Report"
           onSubmit={submit}

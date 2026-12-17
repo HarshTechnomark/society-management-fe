@@ -1,4 +1,5 @@
 'use client';
+import '@/lib/i18n/fullMessages'; // every message of the app (the guard console loads only its own)
 import { useRouter } from 'next/navigation';
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { loadMe, sessionStore } from '@/lib/auth';

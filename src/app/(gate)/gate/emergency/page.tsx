@@ -1,7 +1,12 @@
-import { GateRollCallScreen } from '@/components/communication/gate/GateRollCallScreen';
+import { Suspense } from 'react';
+import { RollCallScreen } from '@/components/gate/safety/RollCallScreen';
 
 export const metadata = { title: 'Emergency roll call' };
 
 export default function Page() {
-  return <GateRollCallScreen />;
+  return (
+    <Suspense>
+      <RollCallScreen />
+    </Suspense>
+  );
 }

@@ -3,7 +3,7 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PERMISSIONS } from '@/constants/permissions';
 import { setMe } from '@/lib/auth';
-import { communicationEmergencyService } from '@/services/communicationEmergency.service';
+import { gateSafetyService } from '@/services/gate/safety.service';
 import { sampleMe } from '@/test/helpers';
 import { createFakeEngine } from '@/lib/gate/fakeEngine';
 import { useTakeover } from '@/lib/gate/GateProvider';
@@ -51,9 +51,10 @@ describe('GateShell router', () => {
     expect(screen.queryByText('Gate home page')).not.toBeInTheDocument();
   });
 
-  it('not paired → Pairing; revoked → Device Revoked; no session → Shift Login', () => {
+  it('not paired → Pairing; revoked → Device Revoked; no session → Shift Login', async () => {
     const { session } = setup([{ type: 'NOT_PAIRED', at: 1 }]);
-    expect(screen.getByTestId('gate-pairing')).toBeInTheDocument();
+    // Pairing and Device Revoked are lazy chunks (BR-27-64)
+    expect(await screen.findByTestId('gate-pairing')).toBeInTheDocument();
     expect(
       screen.getByText('This tablet is not paired. Ask your supervisor for a pairing code.'),
     ).toBeInTheDocument();
@@ -61,7 +62,7 @@ describe('GateShell router', () => {
     expect(screen.getByTestId('gate-shift-login')).toBeInTheDocument();
     expect(screen.getByTestId('gate-strip-site')).toHaveTextContent('Green Park CHS · Main Gate');
     act(() => session.dispatch({ type: 'REVOKED' }));
-    expect(screen.getByTestId('gate-revoked')).toBeInTheDocument();
+    expect(await screen.findByTestId('gate-revoked')).toBeInTheDocument();
   });
 
   it('signed in → the page, with the guard in the strip; locked → Lock over the still-mounted page', () => {
@@ -76,18 +77,18 @@ describe('GateShell router', () => {
     expect(screen.queryByTestId('gate-lock')).not.toBeInTheDocument();
   });
 
-  it('a server signal moves the console: session lost → Shift Login, revoked → Device Revoked', () => {
+  it('a server signal moves the console: session lost → Shift Login, revoked → Device Revoked', async () => {
     setup(signedIn);
     act(() => gateSignals.emit('sessionLost', new ApiError(401, 'UNAUTHENTICATED', 'x')));
     expect(screen.getByTestId('gate-shift-login')).toBeInTheDocument();
     act(() => gateSignals.emit('revoked', new ApiError(401, 'DEVICE_REVOKED', 'x')));
-    expect(screen.getByTestId('gate-revoked')).toBeInTheDocument();
+    expect(await screen.findByTestId('gate-revoked')).toBeInTheDocument();
   });
 
-  it('engine events move the console too', () => {
+  it('engine events move the console too', async () => {
     const { engine } = setup(signedIn);
     act(() => engine.fake.emit('notPaired', { since: 1 }));
-    expect(screen.getByTestId('gate-pairing')).toBeInTheDocument();
+    expect(await screen.findByTestId('gate-pairing')).toBeInTheDocument();
   });
 
   it('tells the engine who is signed in', () => {
@@ -144,10 +145,13 @@ describe('status strip and banners', () => {
   });
 
   it('polls the emergency broadcasts only once /auth/me confirmed the guard session', async () => {
-    const active = vi.spyOn(communicationEmergencyService, 'active').mockResolvedValue([]);
+    // 27.6: the safety layer polls the gate routes (broadcasts and SOS) only with the guard session
+    const active = vi.spyOn(gateSafetyService, 'activeBroadcasts').mockResolvedValue([]);
+    const sos = vi.spyOn(gateSafetyService, 'activeSos').mockResolvedValue([]);
     setup(signedIn);
     await act(async () => undefined);
     expect(active).not.toHaveBeenCalled();
+    expect(sos).not.toHaveBeenCalled();
     act(() =>
       setMe(
         sampleMe(
@@ -160,9 +164,11 @@ describe('status strip and banners', () => {
       ),
     );
     await act(async () => undefined);
-    expect(active).toHaveBeenCalledWith('gate');
+    expect(active).toHaveBeenCalled();
+    expect(sos).toHaveBeenCalled();
     act(() => setMe(null));
     active.mockRestore();
+    sos.mockRestore();
   });
 
   it('uses the high-contrast theme by default and the chosen text size', () => {

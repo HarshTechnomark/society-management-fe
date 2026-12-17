@@ -7,7 +7,6 @@
  * this tablet. Offline checks are locked unless the cache is FRESH (BR-27-14).
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ComponentType } from 'react';
-import { useRouter } from 'next/navigation';
 import { useGateNavigate } from '@/lib/gate/navigation';
 import { useEngineState, useGateEngine, useTakeover, useGateSession } from '@/lib/gate/GateProvider';
 import { actorOptions } from '@/lib/gate/session/handover';
@@ -15,12 +14,13 @@ import { gateClock } from '@/lib/gate/clock';
 import { useCorrectedNow } from '@/lib/gate/device';
 import type { CachedPass } from '@/lib/gate/engine.types';
 import { gatePassesService } from '@/services/gate/visitors.service';
-import type { PassAdmitBody, PassVerifyResult, VisitorType } from '@/types/gate';
+import type { GuestParking, PassAdmitBody, PassVerifyResult, VisitorType } from '@/types/gate';
 import { PERMISSIONS } from '@/constants/permissions';
 import { useT, type MessageKey } from '@/lib/i18n';
 import {
   useConsoleConfig,
   useDeviceFacts,
+  useFeature,
   useGatePermission,
   useOnline,
   useVisitorSettings,
@@ -32,6 +32,8 @@ import { normaliseVehicle } from '../visitors/normalise';
 import { checkPassOffline, codeLockLeft, type PassInput } from './passCheck';
 import { qrScanSupported, type ScannerProps } from './QrScanner';
 import { zonedDate } from './zoned';
+import { GuestParkingPicker, guestParkingOf } from '../daily/GuestParkingPicker';
+import { HomeButton } from '../shell/GateLink';
 
 const LazyScanner = lazy(() => import('./QrScanner'));
 
@@ -78,7 +80,6 @@ export function ScanPassScreen({
   scanSupported?: boolean;
 }) {
   const { t } = useT();
-  const router = useRouter();
   const go = useGateNavigate();
   const engine = useGateEngine();
   const takeover = useTakeover();
@@ -96,6 +97,8 @@ export function ScanPassScreen({
   const [card, setCard] = useState<PassCard | null>(null);
   const [guests, setGuests] = useState(1);
   const [vehicle, setVehicle] = useState('');
+  const [parking, setParking] = useState<GuestParking | null>(null);
+  const parkingFeature = useFeature('guestParking');
   const [error, setError] = useState<{ key: MessageKey; requestId?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [, setFailTick] = useState(0);
@@ -114,6 +117,7 @@ export function ScanPassScreen({
     setCard(null);
     setCode('');
     setVehicle('');
+    setParking(null);
     setGuests(1);
     setError(null);
   };
@@ -266,6 +270,7 @@ export function ScanPassScreen({
         ...card.input,
         ...(guests !== card.guestCount ? { guestCount: guests } : {}),
         ...(v ? { vehicleNumber: v } : {}),
+        ...(v && parkingFeature !== false ? guestParkingOf(parking) : {}),
       };
       const r = await engine.recordEvent('PASS_ADMIT', body, actor);
       if (r.status === 'REJECTED') {
@@ -312,9 +317,7 @@ export function ScanPassScreen({
   return (
     <main className="mx-auto flex max-w-4xl flex-col gap-5 p-4 md:p-6" data-testid="gate-scan-pass">
       <div className="flex items-center gap-3">
-        <button type="button" className="g-btn" onClick={() => router.push('/gate')}>
-          ← {t('gate.visitor.home')}
-        </button>
+        <HomeButton />
         <h1 className="text-[1.75rem] font-bold">{t('gate.pass.title')}</h1>
         {!online && <span className="g-chip g-tone-amber">⚠ {t('gate.pass.offlineCheck')}</span>}
       </div>
@@ -392,6 +395,9 @@ export function ScanPassScreen({
               className="g-btn justify-start text-left font-normal"
             />
           </label>
+          {parkingFeature !== false && normaliseVehicle(vehicle) && (
+            <GuestParkingPicker value={parking} onChange={setParking} />
+          )}
           <div className="flex flex-wrap gap-[var(--g-gap)]">
             <button
               type="button"

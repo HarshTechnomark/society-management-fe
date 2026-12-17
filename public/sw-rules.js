@@ -244,6 +244,87 @@
   var GATE_WARM_MAX = 400;
 
   /**
+   * Every console screen (spec 27 11.2, 27.4-27.8), cached when a console tab starts so an offline tap on any tile or
+   * banner link opens the real screen, not the Home shell under the new address. `/gate/visitors/<id>` has an id and
+   * stays on the shell fallback.
+   */
+  var GATE_ROUTES = [
+    '/gate',
+    '/gate/visitors/new',
+    '/gate/pass',
+    '/gate/inside',
+    '/gate/deliveries',
+    '/gate/staff',
+    '/gate/staff/inside',
+    '/gate/staff/checkin-code',
+    '/gate/vehicles',
+    '/gate/keys',
+    '/gate/notices',
+    '/gate/moves',
+    '/gate/amenities',
+    '/gate/issues',
+    '/gate/parking/guests',
+    '/gate/parking/violations',
+    '/gate/patrol',
+    '/gate/incident',
+    '/gate/emergency',
+    '/gate/logbook',
+    '/gate/handover',
+    '/gate/sync',
+    '/gate/sync/failed',
+    '/gate/settings',
+    '/gate/emergency-contacts',
+  ];
+
+  /**
+   * The console's texts in the other languages (`src/lib/i18n/gateMessages.ts` fetches them when a guard picks the
+   * language; English is in the bundle): precached on the gate host and on every console start (`GATE_WARM`), served
+   * network first with the cached copy offline, so a language switch at shift change works without internet.
+   */
+  var GATE_TEXTS = ['/gate-i18n/hi-IN.json', '/gate-i18n/mr-IN.json', '/gate-i18n/gu-IN.json'];
+
+  function isGateText(pathname) {
+    return GATE_TEXTS.indexOf(pathname) >= 0;
+  }
+
+  function gateRouteUrls(origin) {
+    return GATE_ROUTES.concat(GATE_TEXTS).map(function (p) {
+      return origin + p;
+    });
+  }
+
+  /**
+   * The built files a cached console page needs (`/_next/static/...` in its HTML: script and style tags and the
+   * flight data), so the page also starts offline. Same origin only, no duplicates.
+   */
+  function gateAssetsIn(html, origin) {
+    var out = [];
+    var seen = {};
+    var re = /\/_next\/static\/[^"'\s\\<>`,]+/g;
+    var m;
+    while ((m = re.exec(String(html || ''))) && out.length < GATE_WARM_MAX) {
+      var href = origin + m[0];
+      if (!seen[href]) {
+        seen[href] = true;
+        out.push(href);
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Cache keys to try, in order, for an offline console navigation (query ignored by the caller): the address
+   * itself, and on the gate host a short address (`/vehicles`) as its `/gate/...` page.
+   */
+  function gateCacheKeys(url, hostname) {
+    var u = new URL(url);
+    var keys = [u.origin + u.pathname];
+    if (isGateHost(hostname) && u.pathname !== '/' && u.pathname.indexOf('/gate') !== 0)
+      keys.push(u.origin + '/gate' + u.pathname);
+    return keys;
+  }
+
+  /**
    * The files a console tab loaded before the worker controlled it (`GATE_WARM` message), to cache now so the next
    * offline start or reload opens the console: same-origin built chunks (`/_next/static/...`), the manifest and
    * icons, and console pages (without query). Anything else (API, other apps, other origins) is dropped.
@@ -277,7 +358,7 @@
   /** Files precached at install: the module 25 list everywhere, plus the console shell on the gate host. */
   function precacheFor(hostname) {
     if (!isGateHost(hostname)) return PRECACHE;
-    return PRECACHE.concat(['/', '/gate.webmanifest', '/icons/icon-maskable-512.png']);
+    return PRECACHE.concat(['/', '/gate.webmanifest', '/icons/icon-maskable-512.png']).concat(GATE_TEXTS);
   }
 
   /**
@@ -308,6 +389,12 @@
     gateShellUrl: gateShellUrl,
     gateShellUrls: gateShellUrls,
     gateWarmList: gateWarmList,
+    GATE_ROUTES: GATE_ROUTES,
+    GATE_TEXTS: GATE_TEXTS,
+    isGateText: isGateText,
+    gateRouteUrls: gateRouteUrls,
+    gateAssetsIn: gateAssetsIn,
+    gateCacheKeys: gateCacheKeys,
     precacheFor: precacheFor,
     isGateRequest: isGateRequest,
     syncMessageFor: syncMessageFor,

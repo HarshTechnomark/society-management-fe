@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { FullMessages } from '@/components/common/FullMessages';
 import { AppGate } from '@/components/auth/AppGate';
 import { PlatformShell } from '@/components/platformOps/PlatformShell';
 import { PlatformSupportBanner } from '@/components/societies/platform/PlatformSupportBanner';
@@ -7,6 +8,7 @@ import { PlatformSupportBanner } from '@/components/societies/platform/PlatformS
 export default function PlatformLayout({ children }: { children: ReactNode }) {
   return (
     <AppGate app="PLATFORM">
+      <FullMessages />
       <PlatformShell>
         <PlatformSupportBanner />
         {children}

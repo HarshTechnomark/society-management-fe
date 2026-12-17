@@ -9,6 +9,8 @@ import { useGateEngine, useTakeover, useGateSession } from '@/lib/gate/GateProvi
 import { actorOptions } from '@/lib/gate/session/handover';
 import type { EmergencyContact, SosCategory } from '@/types/gate';
 import { useT, type MessageKey } from '@/lib/i18n';
+import { SosOfflineClose } from '@/components/gate/safety/SosOfflineClose';
+import { sosBus } from '@/components/gate/safety/sosBus';
 import { useConsoleConfig } from './hooks';
 
 const CATEGORIES: SosCategory[] = ['MEDICAL', 'FIRE', 'SECURITY', 'OTHER'];
@@ -28,7 +30,14 @@ export const NATIONAL_NUMBERS: { number: string; labelKey: MessageKey }[] = [
   { number: '108', labelKey: 'gate.home.sos.n108' },
 ];
 
-export function SosOfflineScreen({ close }: { close: () => void }) {
+export function SosOfflineScreen({
+  close,
+  raisedClientEventId,
+}: {
+  close: () => void;
+  /** 27.6: the queued `SOS_RAISE`, so the guard can close it (false alarm / handled) while still offline. */
+  raisedClientEventId?: string;
+}) {
   const { t } = useT();
   const contacts: EmergencyContact[] = useConsoleConfig()?.settings.emergencyContacts ?? [];
   return (
@@ -60,6 +69,7 @@ export function SosOfflineScreen({ close }: { close: () => void }) {
           ))}
         </div>
       )}
+      {raisedClientEventId && <SosOfflineClose raisedClientEventId={raisedClientEventId} onDone={close} />}
       <button type="button" className="g-btn min-w-[12rem]" onClick={close}>
         {t('gate.takeover.close')}
       </button>
@@ -77,9 +87,15 @@ export function SosTile() {
   const raise = async (category: SosCategory) => {
     setBusy(true);
     let sent = false;
+    let raisedClientEventId: string | undefined;
     try {
       const r = await engine.recordEvent('SOS_RAISE', { clientEventId: '', category }, actor);
       sent = r.status === 'APPLIED' || r.status === 'CONFLICT';
+      if (!sent && r.status !== 'REJECTED') raisedClientEventId = r.clientEventId;
+      // 27.6: the tablet's own SOS opens no alarm here; the SOS line shows it
+      const id = (r.response as { id?: unknown } | undefined)?.id;
+      if (sent && typeof id === 'number') sosBus.markRaised(id);
+      else sosBus.refresh();
     } catch {
       sent = false;
     } finally {
@@ -90,7 +106,7 @@ export function SosTile() {
       takeover.show({
         kind: 'SOS_OFFLINE',
         assertive: true,
-        render: close => <SosOfflineScreen close={close} />,
+        render: close => <SosOfflineScreen close={close} raisedClientEventId={raisedClientEventId} />,
       });
   };
 

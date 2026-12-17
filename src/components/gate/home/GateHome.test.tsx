@@ -37,12 +37,15 @@ describe('Gate Home tiles', () => {
     expect(screen.getByTestId('gate-tile-scanPass')).toHaveAttribute('href', '/gate/pass');
     expect(screen.getByTestId('gate-tile-inside')).toHaveAttribute('href', '/gate/inside');
     expect(screen.getByTestId('gate-tile-vehicles')).toHaveAttribute('href', '/gate/vehicles');
-    expect(screen.getByTestId('gate-tile-delivery')).toHaveTextContent('Coming soon');
+    expect(screen.getByTestId('gate-tile-delivery')).toHaveAttribute('href', '/gate/deliveries');
     expect(screen.queryByTestId('gate-more')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('gate-tile-more'));
     const more = screen.getByTestId('gate-more');
     expect(within(more).getByTestId('gate-tile-amenities')).toHaveAttribute('href', '/gate/amenities');
     expect(within(more).getByTestId('gate-tile-emergency')).toHaveAttribute('href', '/gate/emergency');
+    expect(within(more).getByTestId('gate-tile-keys')).toHaveAttribute('href', '/gate/keys');
+    expect(within(more).getByTestId('gate-tile-moves')).toHaveAttribute('href', '/gate/moves');
+    expect(within(more).getByTestId('gate-tile-notices')).toHaveAttribute('href', '/gate/notices');
     expect(screen.getByTestId('gate-end-shift')).toHaveTextContent('End shift');
   });
 

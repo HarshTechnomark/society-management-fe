@@ -12,10 +12,16 @@ export function PhotoCapture({
   photoLocalId,
   onChange,
   required,
+  purpose = 'VISITOR_PHOTO',
+  label,
 }: {
   photoLocalId: string | null;
   onChange: (id: string | null) => void;
   required: boolean;
+  /** Upload purpose of the media row (module 01): visitor and delivery photos, or a ticket photo (module 15). */
+  purpose?: 'VISITOR_PHOTO' | 'SECURITY_EVIDENCE' | 'TICKET_PHOTO';
+  /** Heading text; default "Photo". */
+  label?: string;
 }) {
   const { t } = useT();
   const engine = useGateEngine();
@@ -38,7 +44,7 @@ export function PhotoCapture({
     setError(false);
     try {
       if (photoLocalId) await engine.removePhoto(photoLocalId);
-      const id = await engine.addPhoto(blob, { purpose: 'VISITOR_PHOTO' });
+      const id = await engine.addPhoto(blob, { purpose });
       setPreview(typeof URL.createObjectURL === 'function' ? URL.createObjectURL(blob) : null);
       onChange(id);
     } catch {
@@ -81,7 +87,8 @@ export function PhotoCapture({
   return (
     <div className="flex flex-col gap-2" data-testid="gate-photo">
       <span className="text-[1.125rem] font-semibold">
-        {t('gate.visitor.photo.label')} {required ? t('gate.visitor.required') : t('gate.visitor.optional')}
+        {label ?? t('gate.visitor.photo.label')}{' '}
+        {required ? t('gate.visitor.required') : t('gate.visitor.optional')}
       </span>
       <video
         ref={video}

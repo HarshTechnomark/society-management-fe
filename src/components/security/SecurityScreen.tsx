@@ -8,14 +8,17 @@ import { PERMISSIONS } from '@/constants/permissions';
 import { useFeature } from '@/hooks/useFeature';
 import { usePermission } from '@/hooks/usePermission';
 import { CardsTab } from './CardsTab';
+import { ConsoleSettingsTab } from './ConsoleSettingsTab';
 import { DevicesTab } from './DevicesTab';
 import { IncidentsTab } from './IncidentsTab';
 import { KeysTab } from './KeysTab';
 import { PatrolTab } from './PatrolTab';
 import { RosterTab } from './RosterTab';
 import { SosTab } from './SosTab';
+import { SyncHealthTab } from './SyncHealthTab';
 
-export type SecurityTab = 'guards' | 'roster' | 'patrol' | 'incidents' | 'sos' | 'cards' | 'keys';
+export type SecurityTab =
+  'guards' | 'roster' | 'patrol' | 'incidents' | 'sos' | 'cards' | 'keys' | 'sync' | 'console';
 const ALL: { key: SecurityTab; label: string; area: 'guards' | 'incidents' | 'cards' }[] = [
   { key: 'guards', label: 'Guards and devices', area: 'guards' },
   { key: 'roster', label: 'Roster', area: 'guards' },
@@ -24,6 +27,9 @@ const ALL: { key: SecurityTab; label: string; area: 'guards' | 'incidents' | 'ca
   { key: 'sos', label: 'SOS', area: 'incidents' },
   { key: 'cards', label: 'Access cards', area: 'cards' },
   { key: 'keys', label: 'Key register', area: 'cards' },
+  // module 27 (27.7): gate console sync and settings
+  { key: 'sync', label: 'Sync health', area: 'guards' },
+  { key: 'console', label: 'Console settings', area: 'guards' },
 ];
 
 /** Admin Security (spec 11.3): a tab per area the member's permissions allow; `?tab=sos` opens one directly. */
@@ -50,12 +56,15 @@ export function SecurityScreen() {
   const asked = params?.get('tab') as SecurityTab | null;
   const [picked, setPicked] = useState<SecurityTab | null>(null);
   const tab = tabs.find(t => t.key === (picked ?? asked))?.key ?? tabs[0]?.key;
+  // `gate.sync_rejected` deep link: /security?tab=sync&batchId=<id> opens that batch
+  const batchId = Number(params?.get('batchId'));
+  const initialBatchId = asked === 'sync' && Number.isInteger(batchId) && batchId > 0 ? batchId : null;
 
   return (
     <Page>
       <PageHead
         title="Security"
-        sub="Gate devices, guard shifts, patrol rounds, incidents, SOS, access cards and keys."
+        sub="Gate devices, guard shifts, patrol rounds, incidents, SOS, access cards, keys and gate console sync."
       />
       {!tab ? (
         <Card>
@@ -89,6 +98,8 @@ export function SecurityScreen() {
               />
             )}
             {tab === 'keys' && <KeysTab canCreate={cardsCreate && cardsOn} canEdit={cardsEdit && cardsOn} />}
+            {tab === 'sync' && <SyncHealthTab initialBatchId={initialBatchId} />}
+            {tab === 'console' && <ConsoleSettingsTab canEdit={guardsEdit} />}
           </div>
         </Card>
       )}

@@ -4,3 +4,4 @@ export { gateShiftService } from './shift.service';
 export { gateConsoleService } from './console.service';
 export { gateVisitorsService, gatePassesService } from './visitors.service';
 export { gateSyncService } from './sync.service';
+export { gateSafetyService } from './safety.service';

@@ -43,6 +43,9 @@ import type {
 } from '@/types/staff';
 import { arr, bool, num, numOrNull, obj, str, strOrNull } from './visitorsMappers';
 
+// "Inside now" lives in its own file: the guard console's engine needs only this one (BR-27-64 first screen)
+export { mapInside, mapInsidePerson } from './staffInsideMapper';
+
 /** `"07:30:00"` → `"07:30"` (TIME columns may carry seconds); null stays null. */
 export const hhmm = (v: unknown): string | null => {
   const s = strOrNull(v);
@@ -427,29 +430,6 @@ export function mapVisit(raw: unknown): Visit {
     correctionReason: strOrNull(r.correctionReason),
     voided: bool(r.voided) || !!r.voidedAt,
     version: num(r.version, 1),
-  };
-}
-
-export function mapInsidePerson(raw: unknown, personType: InsidePerson['personType']): InsidePerson {
-  const r = obj(raw);
-  return {
-    personType: str(r.personType, personType) as InsidePerson['personType'],
-    personId: num(r.personId ?? r.staffId ?? r.domesticHelpId ?? r.id),
-    visitId: numOrNull(r.visitId ?? r.openVisitId),
-    name: str(r.name),
-    label: str(r.label ?? r.category ?? r.helpType),
-    photoFileId: numOrNull(r.photoFileId),
-    inAt: str(r.inAt),
-    gate: strOrNull(r.gate),
-    units: strList(r.units),
-  };
-}
-
-export function mapInside(raw: unknown): InsideNow {
-  const r = obj(raw);
-  return {
-    staff: arr(r.staff).map(x => mapInsidePerson(x, 'STAFF')),
-    help: arr(r.help).map(x => mapInsidePerson(x, 'HELP')),
   };
 }
 

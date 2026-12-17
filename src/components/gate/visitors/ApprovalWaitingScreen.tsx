@@ -6,7 +6,7 @@
  * Approved (closes after 3 s), Denied and Timed out takeovers (BR-27-61).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useGateNavigate } from '@/lib/gate/navigation';
 import { useGateEngine, useTakeover, useGateSession } from '@/lib/gate/GateProvider';
 import { actorOptions } from '@/lib/gate/session/handover';
 import { useCorrectedNow } from '@/lib/gate/device';
@@ -22,7 +22,7 @@ type Ask = null | 'phone' | 'deny';
 
 export function ApprovalWaitingScreen({ entryId, callFlat }: { entryId: number; callFlat?: boolean }) {
   const { t } = useT();
-  const router = useRouter();
+  const go = useGateNavigate();
   const engine = useGateEngine();
   const takeover = useTakeover();
   const online = useOnline();
@@ -56,7 +56,7 @@ export function ApprovalWaitingScreen({ entryId, callFlat }: { entryId: number; 
     return () => clearInterval(id);
   }, [online, waiting, load]);
 
-  const goHome = useCallback(() => router.push('/gate'), [router]);
+  const goHome = useCallback(() => void go('/gate'), [go]);
 
   // status → takeover, once per status
   useEffect(() => {

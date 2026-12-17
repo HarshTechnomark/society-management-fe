@@ -2,7 +2,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { registerDevFileUploader } from '@/lib/devFileUploader';
 import { ToastProvider } from '@/components/ui/Toast';
-import { StepUpProvider } from '@/components/common/StepUpDialog';
+import { StepUpProvider } from '@/components/common/StepUpProvider';
 import { SuspendedBanner } from '@/components/common/SuspendedBanner';
 import { PaymentRequiredPrompt } from '@/components/subscription/PaymentRequiredPrompt';
 

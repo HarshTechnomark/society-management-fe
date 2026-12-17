@@ -18,7 +18,7 @@ export function SosOfflineCard({ contacts, onClose }: { contacts: EmergencyConta
   const { t } = useT();
   return (
     <div data-testid="gate-sos-offline" className="flex flex-col gap-3">
-      <a href="tel:112" className="g-btn g-btn-primary !bg-[var(--g-bad)] text-[1.5rem]">
+      <a href="tel:112" className="g-btn g-btn-primary !bg-[var(--g-bad-solid)] text-[1.5rem]">
         {t('gate.sosQuick.call112')}
       </a>
       {contacts.map(c => (
@@ -82,7 +82,7 @@ export function SosQuickButton({ className = '' }: { className?: string }) {
         type="button"
         data-testid="gate-sos-quick"
         onClick={() => setOpen(true)}
-        className={`g-tile flex flex-col items-center justify-center !border-[var(--g-bad)] !bg-[var(--g-bad)] text-white ${className}`}
+        className={`g-tile flex flex-col items-center justify-center !border-[var(--g-bad-solid)] !bg-[var(--g-bad-solid)] text-white ${className}`}
       >
         <span className="text-[2.5rem] font-black leading-none">{t('gate.sosQuick.button')}</span>
         <span className="text-[1rem] font-semibold">{t('gate.sosQuick.hint')}</span>
@@ -109,7 +109,7 @@ export function SosQuickButton({ className = '' }: { className?: string }) {
                 key={c}
                 type="button"
                 disabled={busy}
-                className="g-btn g-btn-primary !bg-[var(--g-bad)] !border-[var(--g-bad)]"
+                className="g-btn g-btn-primary !bg-[var(--g-bad-solid)] !border-[var(--g-bad-solid)]"
                 onClick={() => void raise(c)}
               >
                 {t(`gate.sosQuick.category.${c}` as MessageKey)}

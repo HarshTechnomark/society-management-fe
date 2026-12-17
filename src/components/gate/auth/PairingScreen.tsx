@@ -208,7 +208,7 @@ export function PairingScreen() {
             </button>
             <button
               type="button"
-              className="g-btn g-btn-primary !bg-[var(--g-bad)] !border-[var(--g-bad)]"
+              className="g-btn g-btn-primary !bg-[var(--g-bad-solid)] !border-[var(--g-bad-solid)]"
               disabled={busy}
               onClick={() => void confirmOther(step.outcome.facts)}
             >

@@ -80,6 +80,8 @@ export interface MetaValues {
   gateName: string | null;
   passPublicKey: string;
   offlineSalt: string;
+  /** Wall time of the last send the server answered ("Last sync"), ms. */
+  lastSyncAt: number;
   /** `generatedAt` of the last successful bootstrap, ms. */
   lastBootstrapAt: number;
   vehiclesSince: string;
@@ -219,7 +221,7 @@ export type MediaStatus = 'QUEUED' | 'UPLOADING' | 'UPLOADED' | 'LINKED' | 'DROP
 export interface MediaRecord {
   id: string;
   ownerClientEventId: string | null;
-  purpose: 'VISITOR_PHOTO' | 'SECURITY_EVIDENCE';
+  purpose: 'VISITOR_PHOTO' | 'SECURITY_EVIDENCE' | 'TICKET_PHOTO';
   mime: string;
   sizeBytes: number;
   status: MediaStatus;

@@ -49,8 +49,10 @@ export const rootFontPercent = (size: TextSize): string => `${Math.round(TEXT_SC
 export interface GatePrefs {
   theme: GateTheme;
   textSize: TextSize;
+  /** Voice prompts (BR-27-58, Settings toggle, default off). */
+  voice: boolean;
 }
-export const DEFAULT_PREFS: GatePrefs = { theme: 'HIGH_CONTRAST', textSize: 'NORMAL' };
+export const DEFAULT_PREFS: GatePrefs = { theme: 'HIGH_CONTRAST', textSize: 'NORMAL', voice: false };
 export const PREFS_KEY = 'sa_gate_prefs';
 
 export function parsePrefs(raw: string | null): GatePrefs {
@@ -63,6 +65,7 @@ export function parsePrefs(raw: string | null): GatePrefs {
       textSize: (TEXT_SIZES as readonly string[]).includes(v.textSize as string)
         ? (v.textSize as TextSize)
         : DEFAULT_PREFS.textSize,
+      voice: v.voice === true,
     };
   } catch {
     return DEFAULT_PREFS;

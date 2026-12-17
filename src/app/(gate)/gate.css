@@ -17,6 +17,8 @@
   --g-ok: #1b7448;
   --g-warn: #8f5600;
   --g-bad: #b3261e;
+  /* solid red behind white text (SOS buttons): 4.5:1 or more in every theme (27.8 contrast check) */
+  --g-bad-solid: #b3261e;
   --g-info: #0b5c7a;
   --g-ok-bg: #e3f3e9;
   --g-warn-bg: #fff1d6;
@@ -58,6 +60,7 @@
   --g-ok: #0a4d2b;
   --g-warn: #5c3700;
   --g-bad: #8a0f0a;
+  --g-bad-solid: #8a0f0a;
   --g-info: #003a52;
   --g-focus: #000000;
 }
@@ -73,6 +76,7 @@
   --g-ok: #6fd3a0;
   --g-warn: #f0bd5d;
   --g-bad: #ff8a80;
+  --g-bad-solid: #b3261e;
   --g-info: #7cc7e6;
   --g-ok-bg: #12301f;
   --g-warn-bg: #33270e;
@@ -197,6 +201,23 @@
 /* Hidden but kept mounted under the Lock screen (state survives an idle lock). */
 .g-under-lock {
   visibility: hidden;
+}
+
+/*
+ * SOS takeover (spec 27 F11 "full-screen red takeover"): solid danger red with white text in every theme, the same
+ * `--g-bad-solid` as the SOS buttons (white on #b3261e is 6.5:1, AA, Day and Night; on #8a0f0a 10:1, AAA, High
+ * contrast). The flash darkens it (never lightens), so the text keeps its contrast; no flash with reduced motion or
+ * the console's motion switch off.
+ */
+.g-sos-takeover {
+  background: var(--g-bad-solid, #b3261e);
+  color: #fff;
+}
+.g-sos-takeover a {
+  color: #fff;
+}
+.gate-root[data-gate-motion='off'] .gate-sos-flash {
+  background: transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {

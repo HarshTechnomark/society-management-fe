@@ -14,7 +14,9 @@ import type {
   HeartbeatBody,
   HeartbeatResult,
 } from '@/types/gate';
+import { mapInside } from '@/services/staffInsideMapper';
 import { gateFetch, gateUrl } from '../api';
+import type { StaffInsideRow } from './pure';
 
 /** `GET /gate/vehicles/cache` item (module 19 8.23). */
 export interface VehicleCacheItem {
@@ -53,6 +55,8 @@ export interface EngineNet {
   guards(): Promise<GuardTile[]>;
   vehicles(since?: string): Promise<VehicleCacheFeed>;
   entry(id: number): Promise<EntryDto>;
+  /** `GET /gate/staff/inside` flattened (5.9 `ALREADY_INSIDE` handler). Optional for test servers. */
+  staffInside?(): Promise<StaffInsideRow[]>;
   uploadUrl(
     body: { purpose: string; fileName: string; mimeType: string; sizeBytes: number },
     key: string,
@@ -133,6 +137,14 @@ export function gateNet(rawFetch: () => typeof fetch = () => globalThis.fetch): 
         }),
       ),
     entry: id => data(gateFetch<EntryDto>(`/gate/visitors/entries/${id}`, bg)),
+    staffInside: async () => {
+      const inside = mapInside(await data(gateFetch<unknown>('/gate/staff/inside', bg)));
+      return [...inside.staff, ...inside.help].map(p => ({
+        personType: p.personType,
+        personId: p.personId,
+        inAt: p.inAt,
+      }));
+    },
     uploadUrl: (body, key) =>
       data(
         gateFetch<UploadTicket>('/files/upload-url', { method: 'POST', body, idempotencyKey: key, ...bg }),

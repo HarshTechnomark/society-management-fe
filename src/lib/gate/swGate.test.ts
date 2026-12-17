@@ -16,6 +16,11 @@ interface Rules {
   gateShellUrl(h: string): string;
   gateShellUrls(h: string): string[];
   gateWarmList(urls: unknown[], origin: string, host: string): string[];
+  GATE_ROUTES: string[];
+  GATE_TEXTS: string[];
+  isGateText(p: string): boolean;
+  gateAssetsIn(html: string, origin: string): string[];
+  gateCacheKeys(url: string, host: string): string[];
   precacheFor(h: string): string[];
   isGateRequest(swHost: string, referrer: string | null): boolean;
   syncMessageFor(tag: string): { type: string } | null;
@@ -53,6 +58,9 @@ describe('gate rules (pure)', () => {
       '/',
       '/gate.webmanifest',
       '/icons/icon-maskable-512.png',
+      '/gate-i18n/hi-IN.json',
+      '/gate-i18n/mr-IN.json',
+      '/gate-i18n/gu-IN.json',
     ]);
     expect(R.gateShellUrl('gate.societyapp.in')).toBe('/');
     expect(R.gateShellUrl('app.societyapp.in')).toBe('/gate');
@@ -122,8 +130,12 @@ class FakeCache {
   constructor(private origin: string) {}
   private key = (k: RequestInfo | URL) =>
     typeof k === 'string' ? new URL(k, this.origin).href : k instanceof URL ? k.href : k.url;
-  async match(k: RequestInfo | URL) {
-    return this.entries.get(this.key(k))?.clone();
+  async match(k: RequestInfo | URL, opts?: { ignoreSearch?: boolean }) {
+    const want = this.key(k);
+    if (!opts?.ignoreSearch) return this.entries.get(want)?.clone();
+    const bare = (u: string) => u.split('?')[0];
+    for (const [key, r] of this.entries) if (bare(key) === bare(want)) return r.clone();
+    return undefined;
   }
   async put(k: RequestInfo | URL, r: Response) {
     this.entries.set(this.key(k), r);
@@ -175,7 +187,7 @@ function boot(host: string) {
     for (let i = 0; i < waits.length; i++) await waits[i];
     return { response: res as Response | null, responded: response !== null };
   }
-  return { dispatch, fetchFn, stores, win, origin };
+  return { dispatch, fetchFn, stores, win, origin, self };
 }
 
 describe('the worker on the gate host', () => {
@@ -234,13 +246,62 @@ describe('the worker on the gate host', () => {
     expect(await shell.match(`${env.origin}/_next/static/chunks/main.js`)).toBeDefined();
     expect(await shell.match(`${env.origin}/gate/visitors/new`)).toBeDefined();
     expect(await shell.match(`${env.origin}/api/v1/gate/summary`)).toBeUndefined();
-    expect(env.fetchFn).toHaveBeenCalledTimes(2);
+    // the two loaded files plus every other console screen
+    expect(env.fetchFn).toHaveBeenCalledTimes(2 + R.GATE_ROUTES.length - 1 + R.GATE_TEXTS.length);
     // offline, the warmed chunk is served from the cache
     env.fetchFn.mockRejectedValue(new TypeError('offline'));
     const { response } = await env.dispatch('fetch', {
       request: { url: `${env.origin}/_next/static/chunks/main.js`, method: 'GET', mode: 'no-cors' },
     });
     expect(await response!.text()).toBe('body');
+  });
+
+  it('GATE_WARM caches every console screen and the built files its HTML names', async () => {
+    const env = boot('app.societyapp.in');
+    env.fetchFn.mockImplementation(async (req: unknown) => {
+      const url = String(req);
+      if (url.includes('/_next/static/')) return new Response(`chunk:${url}`, { status: 200 });
+      const html = `<script src="/_next/static/chunks/page-${url.split('/').pop()}.js"></script>\
+<script>self.__next_f.push([1,"0:[\\"/_next/static/chunks/shared.js\\"]"])</script>`;
+      return new Response(html, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
+    });
+    await env.dispatch('message', { data: { type: 'GATE_WARM', urls: [] } });
+    const shell = [...env.stores.entries()].find(([n]) => n.startsWith('shell-'))![1];
+    for (const p of [
+      '/gate/emergency',
+      '/gate/parking/violations',
+      '/gate/keys',
+      '/gate/patrol',
+      '/gate/incident',
+      '/gate/logbook',
+      '/gate/handover',
+      '/gate/sync',
+      '/gate/sync/failed',
+      '/gate/settings',
+      '/gate/emergency-contacts',
+    ])
+      expect(await shell.match(`${env.origin}${p}`)).toBeDefined();
+    expect(await shell.match(`${env.origin}/_next/static/chunks/page-emergency.js`)).toBeDefined();
+    expect(await shell.match(`${env.origin}/_next/static/chunks/shared.js`)).toBeDefined();
+    // offline: an address with a query opens its own cached page, not the Home shell
+    env.fetchFn.mockRejectedValue(new TypeError('offline'));
+    const { response } = await env.dispatch('fetch', {
+      request: { url: `${env.origin}/gate/emergency?broadcast=2`, method: 'GET', mode: 'navigate' },
+    });
+    expect(await response!.text()).toContain('page-emergency.js');
+  });
+
+  it('cache keys: the address without query; on the gate host a short address is its /gate page', () => {
+    expect(R.gateCacheKeys('https://app.x/gate/emergency?broadcast=2', 'app.x')).toEqual([
+      'https://app.x/gate/emergency',
+    ]);
+    expect(R.gateCacheKeys('https://gate.x/vehicles', 'gate.x')).toEqual([
+      'https://gate.x/vehicles',
+      'https://gate.x/gate/vehicles',
+    ]);
+    expect(
+      R.gateAssetsIn('<script src="/_next/static/a.js"></script>"/_next/static/a.js"', 'https://o'),
+    ).toEqual(['https://o/_next/static/a.js']);
   });
 
   it('passes console API calls to the network untouched (no cache)', async () => {
@@ -254,6 +315,48 @@ describe('the worker on the gate host', () => {
       },
     });
     expect(r.responded).toBe(false);
+  });
+
+  it('language texts: precached at install, fresh online, the cached copy offline (language switch at shift change)', async () => {
+    const env = boot('gate.societyapp.in');
+    let version = 'v1';
+    env.fetchFn.mockImplementation(async (req: unknown) => {
+      const url = String(req instanceof Request ? req.url : ((req as { url?: string })?.url ?? req));
+      return new Response(JSON.stringify({ 'gate.home.title': `${url.split('/').pop()} ${version}` }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+    await env.dispatch('install');
+    const shell = [...env.stores.entries()].find(([n]) => n.startsWith('shell-'))![1];
+    for (const p of R.GATE_TEXTS) expect(await shell.match(`${env.origin}${p}`)).toBeDefined();
+    expect(R.isGateText('/gate-i18n/hi-IN.json')).toBe(true);
+    expect(R.isGateText('/gate-i18n/x.json')).toBe(false);
+    // online: the network copy (a new deploy's texts) is served and stored
+    version = 'v2';
+    const online = await env.dispatch('fetch', {
+      request: { url: `${env.origin}/gate-i18n/hi-IN.json`, method: 'GET', mode: 'cors' },
+    });
+    expect(await online.response!.json()).toEqual({ 'gate.home.title': 'hi-IN.json v2' });
+    // offline: the stored copy
+    env.fetchFn.mockRejectedValue(new TypeError('offline'));
+    const offline = await env.dispatch('fetch', {
+      request: { url: `${env.origin}/gate-i18n/hi-IN.json`, method: 'GET', mode: 'cors' },
+    });
+    expect(await offline.response!.json()).toEqual({ 'gate.home.title': 'hi-IN.json v2' });
+  });
+
+  it('27.8 update handshake: a new worker waits while a console tab is open; SKIP_WAITING lets it in', async () => {
+    const env = boot('gate.societyapp.in');
+    await env.dispatch('install');
+    expect(env.self.skipWaiting).not.toHaveBeenCalled();
+    await env.dispatch('message', { data: { type: 'SKIP_WAITING' } });
+    expect(env.self.skipWaiting).toHaveBeenCalledTimes(1);
+
+    const admin = boot('admin.societyapp.in');
+    admin.win.url = `${admin.origin}/dashboard`;
+    await admin.dispatch('install');
+    expect(admin.self.skipWaiting).toHaveBeenCalledTimes(1);
   });
 
   it('posts GATE_SYNC to the open tabs on the sa-gate-sync tag only', async () => {

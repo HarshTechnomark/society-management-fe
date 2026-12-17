@@ -1,7 +1,7 @@
-import { FieldIssueScreen } from '@/components/helpdesk/field/FieldIssueScreen';
+import { BuildingIssueScreen } from '@/components/gate/daily/BuildingIssueScreen';
 
 export const metadata = { title: 'Report a building issue' };
 
 export default function Page() {
-  return <FieldIssueScreen audience="gate" />;
+  return <BuildingIssueScreen />;
 }

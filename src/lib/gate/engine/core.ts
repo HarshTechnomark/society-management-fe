@@ -114,6 +114,8 @@ export interface InsertInput {
   targetClientEventId: string | null;
   targetId: number | null;
   photoLocalId: string | null;
+  /** Extra photos owned by the item (incident evidence, 27.6). */
+  morePhotoLocalIds?: string[];
   timeSuspect: boolean;
   secret: OutboxSecret;
   resultCode?: string | null;
@@ -173,6 +175,10 @@ export async function insertItem(core: Core, input: InsertInput): Promise<Outbox
         await tx.add('outbox', row);
         if (input.photoLocalId) {
           const m = await tx.get('media', input.photoLocalId);
+          if (m) await tx.put('media', { ...m, ownerClientEventId: input.clientEventId });
+        }
+        for (const id of input.morePhotoLocalIds ?? []) {
+          const m = await tx.get('media', id);
           if (m) await tx.put('media', { ...m, ownerClientEventId: input.clientEventId });
         }
         return row;

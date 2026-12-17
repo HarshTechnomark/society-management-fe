@@ -149,7 +149,7 @@ export async function uploadMedia(core: Core, id: string): Promise<number> {
 
 /** Where the file id goes in each payload: incidents carry `fileIds[]`, the rest `photoFileId`. */
 export function withFileId(payload: Record<string, unknown>, type: string, fileId: number) {
-  if (type === 'INCIDENT_CREATE') {
+  if (type === 'INCIDENT_CREATE' || type === 'BUILDING_ISSUE') {
     const ids = Array.isArray(payload.fileIds) ? (payload.fileIds as number[]) : [];
     return ids.includes(fileId) ? payload : { ...payload, fileIds: [...ids, fileId] };
   }

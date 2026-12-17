@@ -1,30 +1,60 @@
 /**
  * In-house i18n of the resident app (spec 11.15; decision: no new npm dependency, so no `next-intl`).
  * Message files: `messages/<locale>.json` at the repo root, flat keys `area.screen.element`. en-IN is the source and
- * the fallback for a missing key; it is bundled, the other three load on demand when chosen.
+ * the fallback for a missing key; the other three load on demand when chosen.
+ *
+ * The messages are registered by the app that runs (spec 27 BR-27-64, first screen budget of the guard console):
+ * - `./fullMessages` (imported by `AppGate` and `FullMessages` in every route group but the console): all keys;
+ * - `./gateMessages` (imported by the console's `GateShell`): only `public/gate-i18n/<locale>.json`, the keys the console
+ *   code names (`scripts/gate-messages.mjs`, checked by `gateBundle.test.ts`).
+ * Both may be registered in one process (the server, a host with both apps): the full set wins.
  *
  *   const { t } = useT();
  *   t('tab.home');                                   // "Home"
  *   t('shell.bell.unread', { count: 3 });            // "Notifications, 3 unread"
  */
 import { useSyncExternalStore } from 'react';
-import en from '../../../messages/en-IN.json';
+import type en from '../../../messages/en-IN.json';
 import { formatMessage, type MessageValues } from './format';
 import { DEFAULT_LOCALE, getLocale, localeStore, type UiLocale } from './locale';
 
 export type MessageKey = keyof typeof en;
 type Catalogue = Partial<Record<MessageKey, string>>;
+type OtherLocale = Exclude<UiLocale, 'en-IN'>;
+export type MessageLoader = () => Promise<{ default: Catalogue }>;
 
-const catalogues: Partial<Record<UiLocale, Catalogue>> = { 'en-IN': en };
-const loaders: Record<Exclude<UiLocale, 'en-IN'>, () => Promise<{ default: Catalogue }>> = {
-  'hi-IN': () => import('../../../messages/hi-IN.json'),
-  'mr-IN': () => import('../../../messages/mr-IN.json'),
-  'gu-IN': () => import('../../../messages/gu-IN.json'),
-};
+/** A set of messages: English (bundled) and loaders for the other languages. */
+export interface MessageSet {
+  en: Catalogue;
+  loaders: Record<OtherLocale, MessageLoader>;
+  /** Every key of the app (false: the console's own keys). */
+  full: boolean;
+}
+
+let base: Catalogue = {};
+let loaders: Record<OtherLocale, MessageLoader> | null = null;
+let fullSet = false;
+const catalogues: Partial<Record<UiLocale, Catalogue>> = {};
+
+/** Registers the messages of the running app (module side effect of `./fullMessages` / `./gateMessages`). */
+export function registerMessages(set: MessageSet): void {
+  if (fullSet && !set.full) return;
+  base = { ...base, ...set.en };
+  catalogues['en-IN'] = base;
+  loaders = set.loaders;
+  if (set.full && !fullSet)
+    // a language loaded from the console's smaller file gets the rest of its keys
+    for (const l of Object.keys(catalogues) as UiLocale[])
+      if (l !== 'en-IN')
+        void set.loaders[l as OtherLocale]()
+          .then(m => (catalogues[l] = { ...catalogues[l], ...m.default }))
+          .catch(() => undefined);
+  fullSet ||= set.full;
+}
 
 /** Text for `key` in `locale`, English when the key is missing there, the key itself when unknown everywhere. */
 export function translate(key: MessageKey, values?: MessageValues, locale: UiLocale = getLocale()): string {
-  const text = catalogues[locale]?.[key] ?? en[key] ?? key;
+  const text = catalogues[locale]?.[key] ?? base[key] ?? key;
   return formatMessage(text, values, locale);
 }
 
@@ -33,7 +63,7 @@ export const t = (key: MessageKey, values?: MessageValues) => translate(key, val
 
 /** Loads the message file of `locale` (no-op when loaded). Falls back to English when the chunk cannot be loaded. */
 export async function loadLocale(locale: UiLocale): Promise<void> {
-  if (locale === 'en-IN' || catalogues[locale]) return;
+  if (locale === 'en-IN' || catalogues[locale] || !loaders) return;
   try {
     catalogues[locale] = (await loaders[locale]()).default;
   } catch {

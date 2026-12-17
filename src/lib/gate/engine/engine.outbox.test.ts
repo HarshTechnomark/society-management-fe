@@ -81,6 +81,17 @@ describe('outbox first (BR-27-21, 27-22)', () => {
     expect(h.engine.getState().counts.pending).toBe(3);
   });
 
+  it('keeps "Last sync" across a reload (browser test B1)', async () => {
+    h = await makeHarness();
+    await h.engine.recordEvent('VISITOR_ENTRY_CREATE', walkIn('A'));
+    await waitFor(() => h.engine.getState().lastSyncAt !== null);
+    const at = h.engine.getState().lastSyncAt;
+    await flush(20);
+    h = await h.restart();
+    await waitFor(() => h.engine.getState().lastSyncAt !== null);
+    expect(h.engine.getState().lastSyncAt).toBe(at);
+  });
+
   it('throws LOCAL_STORAGE_FULL at the quota, but SOS is still stored (BR-27-32)', async () => {
     h = await makeHarness();
     h.server.config = makeConfig({ outboxEvents: 2 });

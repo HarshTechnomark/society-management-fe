@@ -27,6 +27,7 @@ export function ViolationForm({
   types,
   typeLabels = TYPE_LABEL,
   defaultType,
+  defaultPlate,
   placeChips = [],
   slotSearch,
   busy,
@@ -39,6 +40,8 @@ export function ViolationForm({
   types: readonly ViolationType[];
   typeLabels?: Partial<Record<ViolationType, string>>;
   defaultType?: ViolationType;
+  /** A plate to start with (the gate's vehicle lookup "Report this vehicle"). */
+  defaultPlate?: string;
   /** Quick places (a resident's own slots): a tap fills the place and sends the chip's `slotId` (BR-19-42 merging). */
   placeChips?: PlaceChip[];
   /** Admin only: finds slots by code so the report carries `slotId` (merging works on slots, BR-19-42). */
@@ -53,7 +56,7 @@ export function ViolationForm({
 }) {
   const [type, setType] = useState<ViolationType>(defaultType ?? types[0]!);
   const [photos, setPhotos] = useState<UploadedPhoto[]>([]);
-  const [plate, setPlate] = useState('');
+  const [plate, setPlate] = useState(defaultPlate ?? '');
   const [place, setPlace] = useState('');
   const [slot, setSlot] = useState<SlotOption | null>(null);
   const [slotQ, setSlotQ] = useState('');

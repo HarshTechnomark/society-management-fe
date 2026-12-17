@@ -9,7 +9,7 @@ import { OUTBOX_ROUTES, type OutboxItemType, type OutboxPayload } from '@/types/
 import { classifyError, HOLD_MS, retryDelayMs } from '../api';
 import type { BlockReason } from '../connectivity';
 import { uuid } from '../crypto';
-import type { OutboxRecord, OutboxSecret, OutboxStatus } from '../db';
+import { setMeta, type OutboxRecord, type OutboxSecret, type OutboxStatus } from '../db';
 import type { RecordOptions } from '../engine.types';
 import { AGE_EXPIRE_MS } from '../state';
 import { allItems, deleteItems, itemsWith, openSecret, updateItem, type Core } from './core';
@@ -34,6 +34,7 @@ import {
   routeFor,
   scrubPayload,
   SETTLED,
+  staffAlreadyInside,
   uploadRefused,
 } from './pure';
 
@@ -129,6 +130,11 @@ export async function settle(
     const m = await core.db.get('media', rec.photoLocalId);
     if (m && m.status === 'LINKED') await core.db.delete('media', m.id);
   }
+  if ((status === 'APPLIED' || status === 'CONFLICT') && rec.type === 'INCIDENT_CREATE') {
+    const owned = await core.db.getAll('media', { index: 'ownerClientEventId', only: rec.clientEventId });
+    for (const m of owned)
+      if (m.status === 'LINKED' || m.status === 'DROPPED') await core.db.delete('media', m.id);
+  }
   if (status === 'REJECTED' || status === 'EXPIRED' || status === 'DISCARDED')
     await cascadeRejected(host, rec.clientEventId);
   return rec;
@@ -186,6 +192,14 @@ async function reject(
   if (e.code === CLIENT_CODE.tooOld) return settle(host, rec.seq, 'EXPIRED', info);
   if (isDoneConflict(e.code)) return settle(host, rec.seq, 'CONFLICT', info);
   const s = await openSecret(core, rec);
+  if (s && rec.type === 'STAFF_ENTRY' && e.code === 'ALREADY_INSIDE' && core.net.staffInside) {
+    try {
+      if (staffAlreadyInside(await core.net.staffInside(), s.payload, rec.deviceRecordedAt))
+        return settle(host, rec.seq, 'SUPERSEDED', { ...info, code: CLIENT_CODE.staffAlreadyInside });
+    } catch {
+      /* keep the plain rejection */
+    }
+  }
   if (s && rec.targetId && isDecisionRace(rec.type, e.code, s.payload)) {
     try {
       const entry = await core.net.entry(rec.targetId);
@@ -244,6 +258,13 @@ export function resetBackoff(host: SyncHost) {
   host.mem.backoff = { attempt: 0, until: 0 };
 }
 
+/** A send reached the server: "Last sync" is kept in `meta` so a reload still shows it (browser test B1). */
+export function markSynced(host: SyncHost) {
+  const at = host.core.wall();
+  host.mem.lastSyncAt = at;
+  void host.core.db.write(['meta'], tx => setMeta(tx, 'lastSyncAt', at)).catch(() => undefined);
+}
+
 /** BR-27-28 / 29 for one item sent to its own route. */
 async function itemFailed(host: SyncHost, rec: OutboxRecord, err: unknown): Promise<SendResult> {
   const e = asApiError(err);
@@ -298,6 +319,49 @@ async function itemFailed(host: SyncHost, rec: OutboxRecord, err: unknown): Prom
 type MediaStep = { ok: true; secret: OutboxSecret; photoRefused?: boolean } | { ok: false; error: unknown };
 
 async function ensureMedia(host: SyncHost, rec: OutboxRecord, secret: OutboxSecret): Promise<MediaStep> {
+  const main = await ensureMainMedia(host, rec, secret);
+  if (!main.ok || rec.type !== 'INCIDENT_CREATE') return main;
+  return ensureMoreMedia(host, rec, main);
+}
+
+/**
+ * 27.6: the other evidence photos of an incident (`morePhotoLocalIds`, owned by the item): each is uploaded and its
+ * file id added to `fileIds` before the item is sent. A refused photo is dropped (the incident goes without it).
+ */
+async function ensureMoreMedia(
+  host: SyncHost,
+  rec: OutboxRecord,
+  step: Extract<MediaStep, { ok: true }>,
+): Promise<MediaStep> {
+  const { core } = host;
+  const rows = (
+    await core.db.getAll('media', { index: 'ownerClientEventId', only: rec.clientEventId })
+  ).filter(m => m.id !== rec.photoLocalId && m.status !== 'DROPPED' && m.status !== 'LINKED');
+  let secret = step.secret;
+  for (const row of rows) {
+    try {
+      const fileId = await uploadMedia(core, row.id);
+      const next = await updateItem(
+        core,
+        rec.seq,
+        {},
+        { secret: s => ({ ...s, payload: withFileId(s.payload, rec.type, fileId) }) },
+      );
+      const cur = await core.db.get('media', row.id);
+      if (cur) await core.db.put('media', { ...cur, status: 'LINKED', fileId });
+      const s = next ? await openSecret(core, next) : null;
+      secret = s ?? { ...secret, payload: withFileId(secret.payload, rec.type, fileId) };
+    } catch (err) {
+      const e = asApiError(err);
+      if (!uploadRefused(e.status, e.code)) return { ok: false, error: e };
+      const cur = await core.db.get('media', row.id);
+      if (cur) await core.db.put('media', { ...cur, status: 'DROPPED' });
+    }
+  }
+  return { ...step, secret };
+}
+
+async function ensureMainMedia(host: SyncHost, rec: OutboxRecord, secret: OutboxSecret): Promise<MediaStep> {
   const { core } = host;
   if (!rec.photoLocalId) return { ok: true, secret };
   const row = await core.db.get('media', rec.photoLocalId);
@@ -372,7 +436,7 @@ export async function sendItem(
     const data = await core.net.route(route, secret.payload, key, opts.background);
     await updateItem(core, seq, cur => ({ attempts: cur.attempts + 1 }));
     resetBackoff(host);
-    host.mem.lastSyncAt = core.wall();
+    markSynced(host);
     const conflict = conflictOf(rec.type, data);
     const r = await settle(host, seq, conflict ? 'CONFLICT' : 'APPLIED', {
       code: conflict,
@@ -488,7 +552,7 @@ async function runBatch(host: SyncHost, members: OutboxRecord[], storedId?: stri
     return batchFailed(host, seqs, clientBatchId, err);
   }
   resetBackoff(host);
-  mem.lastSyncAt = core.wall();
+  markSynced(host);
   const byCid = new Map(res.results.map(r => [r.clientEventId, r]));
   for (const rec of recs) {
     const r = byCid.get(rec.clientEventId);

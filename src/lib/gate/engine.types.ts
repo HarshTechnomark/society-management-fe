@@ -40,12 +40,23 @@ export interface RecordOptions {
   targetClientEventId?: string;
   /** A photo from `addPhoto`: uploaded first, then `photoFileId` is written into the payload (BR-27-54). */
   photoLocalId?: string;
+  /**
+   * More photos from `addPhoto` (27.6, `INCIDENT_CREATE` only, up to 4 next to `photoLocalId`): owned by the item,
+   * uploaded before it is sent and added to `fileIds`.
+   */
+  morePhotoLocalIds?: string[];
   /** Relief attribution (BR-27-7, BR-27-37): the local actor when it differs from the session user. */
   recordedByUserId?: number;
   /** false: queue only, never a direct send (default true). */
   direct?: boolean;
   /** Use a `clientEventId` the screen already made (e.g. shown on a receipt). Default: a new UUID v4. */
   clientEventId?: string;
+  /**
+   * Keep the time of the physical event (BR-27-22, 5.9): "Edit and resubmit" (BR-27-31) records a NEW event with a
+   * new `clientEventId` but the refused item's `deviceRecordedAt`, so the visitor's entry keeps the time it happened
+   * and the 72-hour limit (BR-27-30) still counts from it. Default: corrected now.
+   */
+  deviceRecordedAt?: string;
 }
 
 /** What `recordEvent` resolves with. `status` is the outbox state right after the call. */
@@ -286,7 +297,10 @@ export interface GateEngine {
   refreshCache(opts?: { full?: boolean }): Promise<void>;
 
   /** Media-first (BR-27-54): resizes, strips EXIF, encrypts, stores; returns the media row id. */
-  addPhoto(blob: Blob, opts?: { purpose?: 'VISITOR_PHOTO' | 'SECURITY_EVIDENCE' }): Promise<string>;
+  addPhoto(
+    blob: Blob,
+    opts?: { purpose?: 'VISITOR_PHOTO' | 'SECURITY_EVIDENCE' | 'TICKET_PHOTO' },
+  ): Promise<string>;
   /** The decrypted photo for a preview, or null when gone. */
   getPhoto(photoLocalId: string): Promise<Blob | null>;
   removePhoto(photoLocalId: string): Promise<void>;

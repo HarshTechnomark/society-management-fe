@@ -1,5 +1,7 @@
 'use client';
-import Link from 'next/link';
+import { GateLink as Link, HomeButton } from '@/components/gate/shell/GateLink';
+import { ApiError } from '@/lib/apiClient';
+import { useT } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
@@ -29,8 +31,14 @@ export function matchesFilter(p: InsidePerson, f: string): boolean {
   return [p.name, p.label, personLabel(p.label), ...p.units].some(x => x.toLowerCase().includes(t));
 }
 
+/** No answer because the tablet is offline (network error, or the browser says so). */
+export const isOfflineError = (e: unknown): boolean =>
+  (e instanceof ApiError && e.status === 0) ||
+  (typeof navigator !== 'undefined' && navigator.onLine === false && !!e);
+
 /** Spec 11.3 Inside now (8.23 `GET /gate/staff/inside`): staff and help inside with time in; Mark out (8.24 OUT). */
 export function GateInsideScreen() {
+  const { t } = useT();
   const canWrite = useFeature(STAFF_FEATURE.gateEntry);
   const load = useLoad(() => svc.inside(), 'gate-staff-inside');
   const [filter, setFilter] = useState('');
@@ -71,6 +79,9 @@ export function GateInsideScreen() {
 
   return (
     <Page>
+      <div className="mb-3">
+        <HomeButton />
+      </div>
       <PageHead
         title="Inside now"
         sub="Society staff and domestic help inside the society, with the time they came in."
@@ -99,6 +110,17 @@ export function GateInsideScreen() {
       </div>
       {load.loading && !data ? (
         <div className="skeleton h-48 w-full" />
+      ) : load.error && !data && isOfflineError(load.error) ? (
+        <div
+          role="status"
+          className="rounded-2xl bg-[#f6e6c9] p-4 text-[18px] font-semibold text-[#6f4200]"
+          data-testid="gate-staff-inside-offline"
+        >
+          <p>{t('gate.daily.staffInside.offline')}</p>
+          <Link href={GATE_STAFF_PATH} className={cx(buttonClasses('glass', 'sm'), 'mt-3')}>
+            Staff and help entry
+          </Link>
+        </div>
       ) : load.error && !data ? (
         <ErrorState error={plainStaffError(load.error)} action={<Button onClick={reload}>Retry</Button>} />
       ) : (

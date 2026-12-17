@@ -43,6 +43,7 @@ export const CLIENT_CODE = {
   enteredAfterDenied: 'ENTERED_AFTER_DENIED',
   storageFull: 'LOCAL_STORAGE_FULL',
   photoSkipped: 'PHOTO_NOT_SENT',
+  staffAlreadyInside: 'STAFF_ALREADY_INSIDE',
 } as const;
 
 /** Server codes that `retry()` may move back to PENDING (BR-27-31). */
@@ -189,8 +190,36 @@ export function decisionOutcome(entry: { status: string; decisionSource: string 
   return { kind: 'KEEP' };
 }
 
-/** A server result that means "already done" (5.9): treated as CONFLICT, not REJECTED. */
-export const isDoneConflict = (code: string | null) => code === 'EXIT_DUPLICATE';
+/**
+ * A server result that means "already done" (5.9): treated as CONFLICT, not REJECTED. `SOS_ALREADY_ACKNOWLEDGED` on
+ * a replayed `SOS_ACK`: another guard answered first, the alert is handled (27.6 README 10.8).
+ */
+export const isDoneConflict = (code: string | null) =>
+  code === 'EXIT_DUPLICATE' || code === 'SOS_ALREADY_ACKNOWLEDGED';
+
+/** A person inside now (`GET /gate/staff/inside`, module 20). */
+export interface StaffInsideRow {
+  personType: string;
+  personId: number;
+  inAt: string;
+}
+
+/**
+ * 5.9 "Offline staff IN twice": a replayed `STAFF_ENTRY` IN answered `ALREADY_INSIDE` is SUPERSEDED (already inside)
+ * when the person's open visit began at or before this event's time; otherwise it stays a failure-queue item.
+ */
+export function staffAlreadyInside(
+  inside: readonly StaffInsideRow[],
+  payload: Record<string, unknown>,
+  deviceRecordedAt: string,
+): boolean {
+  if (payload.direction !== 'IN') return false;
+  const p = inside.find(x => x.personType === payload.personType && x.personId === payload.personId);
+  if (!p) return false;
+  const at = Date.parse(typeof payload.occurredAt === 'string' ? payload.occurredAt : deviceRecordedAt);
+  const inAt = Date.parse(p.inAt);
+  return Number.isFinite(at) && Number.isFinite(inAt) && inAt <= at;
+}
 
 /**
  * 5.9 and BR-27-53: the failure-queue items that offer one-tap "Report incident", with the incident body to record
@@ -269,6 +298,8 @@ export const CODE_KEYS: readonly string[] = [
   'APPROVAL_WINDOW_PASSED',
   'VALIDATION_FAILED',
   'ALREADY_INSIDE',
+  'SOS_ALREADY_ACKNOWLEDGED',
+  'STAFF_ALREADY_INSIDE',
 ];
 /** The translation key of an outbox `resultCode`. */
 export const codeMessageKey = (code: string | null | undefined): string =>

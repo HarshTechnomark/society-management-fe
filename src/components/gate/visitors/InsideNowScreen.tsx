@@ -5,7 +5,6 @@
  * yet are added. Exit and bulk exit record `VISITOR_ENTRY_EXIT` through the engine (outbox first).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useEngineState, useGateEngine, useGateSession } from '@/lib/gate/GateProvider';
 import { actorOptions } from '@/lib/gate/session/handover';
 import type { InsideNowItem, OutboxView } from '@/lib/gate/engine.types';
@@ -15,6 +14,7 @@ import { useT, type MessageKey } from '@/lib/i18n';
 import { useCacheFresh, useDeviceFacts, useGatePermission, useOnline } from '../home/hooks';
 import { codeKey, failureOf } from './errorText';
 import { mergeInside, type InsideRow } from './insideNow';
+import { HomeButton } from '../shell/GateLink';
 
 /** Exits recorded in this browser session (until the next list read shows them gone). */
 const exitedHere = new Set<string>();
@@ -24,7 +24,6 @@ type Source = 'server' | 'cache' | 'locked';
 
 export function InsideNowScreen() {
   const { t } = useT();
-  const router = useRouter();
   const engine = useGateEngine();
   const state = useEngineState();
   const online = useOnline();
@@ -170,9 +169,7 @@ export function InsideNowScreen() {
       data-testid="gate-inside-now"
     >
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="g-btn" onClick={() => router.push('/gate')}>
-          ← {t('gate.visitor.home')}
-        </button>
+        <HomeButton />
         <h1 className="text-[1.75rem] font-bold">{t('gate.inside.title')}</h1>
         {rows && (
           <span className="g-chip" data-testid="gate-inside-count">

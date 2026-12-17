@@ -192,7 +192,7 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
       o: RecordOptions = {},
     ): Promise<RecordResult<T>> {
       const clientEventId = o.clientEventId ?? uuid();
-      const deviceRecordedAt = new Date(now()).toISOString();
+      const deviceRecordedAt = o.deviceRecordedAt ?? new Date(now()).toISOString();
       const body = { ...(payload as Record<string, unknown>) };
       // lane A payloads always carry both ids (BR-27-22); lane B routes are strict, so only the keys they have
       if ('clientEventId' in body || !isLaneBType(type)) body.clientEventId = clientEventId;
@@ -209,6 +209,8 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
         resultCode: null,
         resultEntityId: null,
         timeSuspect: false,
+        targetId: o.targetId ?? null,
+        targetClientEventId: o.targetClientEventId ?? null,
         payload: body,
       };
       items.push(item);

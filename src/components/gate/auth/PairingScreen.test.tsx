@@ -29,6 +29,7 @@ describe('Pairing screen (F01, US-27-01)', () => {
   it('formats the code, pairs, shows the checklist, then Shift Login', async () => {
     pair.mockResolvedValue(pairResult());
     const { engine } = renderShell(notPaired, { cache: { device: null } });
+    await screen.findByTestId('gate-pairing'); // lazy chunk (BR-27-64)
     const button = screen.getByRole('button', { name: 'Pair tablet' });
     typeCode('k7m29qx');
     expect(screen.getByLabelText('Pairing code')).toHaveValue('K7M2-9QX');
@@ -48,8 +49,9 @@ describe('Pairing screen (F01, US-27-01)', () => {
     expect(screen.getByTestId('gate-shift-login')).toBeInTheDocument();
   });
 
-  it('offline: "Internet needed once to pair" and the button is disabled', () => {
+  it('offline: "Internet needed once to pair" and the button is disabled', async () => {
     renderShell(notPaired, { online: false, cache: { device: null } });
+    await screen.findByTestId('gate-pairing'); // lazy chunk (BR-27-64)
     typeCode('K7M29QXA');
     expect(screen.getByTestId('gate-pair-offline')).toHaveTextContent('Internet needed once to pair.');
     expect(screen.getByRole('button', { name: 'Pair tablet' })).toBeDisabled();
@@ -58,6 +60,7 @@ describe('Pairing screen (F01, US-27-01)', () => {
   it('an expired code says to ask for a new one', async () => {
     pair.mockRejectedValue(new ApiError(400, 'PAIRING_CODE_EXPIRED', 'server text'));
     renderShell(notPaired, { cache: { device: null } });
+    await screen.findByTestId('gate-pairing'); // lazy chunk (BR-27-64)
     typeCode('K7M29QXA');
     act(() => screen.getByRole('button', { name: 'Pair tablet' }).click());
     expect(await screen.findByText('! Code expired, ask the admin for a new code.')).toBeInTheDocument();
@@ -66,6 +69,7 @@ describe('Pairing screen (F01, US-27-01)', () => {
 
   it('a brand-new tablet (never paired, nothing saved) sees the normal pairing text', async () => {
     renderShell(notPaired, { cache: { device: null } });
+    await screen.findByTestId('gate-pairing'); // lazy chunk (BR-27-64)
     expect(await screen.findByText('Pair this tablet')).toBeInTheDocument();
     await act(async () => undefined);
     expect(screen.queryByTestId('gate-not-paired')).not.toBeInTheDocument();
@@ -73,6 +77,7 @@ describe('Pairing screen (F01, US-27-01)', () => {
 
   it('lost pairing: says data is kept 24 hours with the unsent count', async () => {
     const { engine } = renderShell(notPaired, { online: false });
+    await screen.findByTestId('gate-pairing'); // lazy chunk (BR-27-64)
     await act(() => engine.recordEvent('SOS_RAISE', { clientEventId: 'a', category: 'OTHER' }));
     engine.fake.setOnline(true);
     expect(await screen.findByTestId('gate-not-paired')).toHaveTextContent(
@@ -84,6 +89,7 @@ describe('Pairing screen (F01, US-27-01)', () => {
   it('another society: asks with the unsent count; cancel keeps everything, confirm wipes', async () => {
     pair.mockResolvedValue(pairResult(9, 'Green Park CHS'));
     const { engine } = renderShell(notPaired, { online: false });
+    await screen.findByTestId('gate-pairing'); // lazy chunk (BR-27-64)
     await act(() => engine.recordEvent('SOS_RAISE', { clientEventId: 'a', category: 'OTHER' }));
     act(() => engine.fake.setOnline(true));
     typeCode('K7M29QXA');

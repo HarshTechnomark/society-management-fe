@@ -4,14 +4,15 @@
  * (every 30 seconds while online; the last answer is kept for offline) plus what this tablet has not sent yet.
  */
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useEngineState, useGateEngine } from '@/lib/gate/GateProvider';
 import { gateConsoleService } from '@/services/gate/console.service';
 import type { GateSummary } from '@/types/gate';
 import { useT, type MessageKey } from '@/lib/i18n';
-import { EndShiftButton } from '../auth';
+import { EndShiftButton } from '../auth/EndShiftButton';
+import { HandoverInboxCard } from '../records/HandoverInboxCard';
 import { homeCounters, localDelta, type LocalDelta } from './counters';
 import { useConsoleConfig, useDeviceFacts, useGatePermissionCheck, useOnline } from './hooks';
+import { GateLink } from '../shell/GateLink';
 import { SosTile } from './SosTile';
 import { MAIN_TILES, MORE_TILES, visibleTiles, type TileDef } from './tiles';
 
@@ -35,9 +36,9 @@ function Tile({ tile, soon }: { tile: TileDef; soon: string }) {
     </>
   );
   return tile.href ? (
-    <Link href={tile.href} className="g-tile" data-testid={`gate-tile-${tile.id}`}>
+    <GateLink href={tile.href} className="g-tile" data-testid={`gate-tile-${tile.id}`}>
       {body}
-    </Link>
+    </GateLink>
   ) : (
     <button
       type="button"
@@ -119,6 +120,7 @@ export function GateHome() {
   return (
     <main className="mx-auto flex max-w-6xl flex-col gap-5 p-4 md:p-6" data-testid="gate-home">
       <h1 className="sr-only">{t('gate.home.title')}</h1>
+      <HandoverInboxCard />
       <section aria-label={t('gate.home.counters')} aria-live="polite">
         <ul className="flex flex-wrap gap-[var(--g-gap)]">
           {counters.map(x => (

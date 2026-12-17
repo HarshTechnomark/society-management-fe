@@ -29,10 +29,11 @@ describe('console theme and text size (BR-27-56)', () => {
   });
 
   it('defaults to high contrast and keeps valid preferences only', () => {
-    expect(parsePrefs(null)).toEqual({ theme: 'HIGH_CONTRAST', textSize: 'NORMAL' });
-    expect(parsePrefs('{"theme":"PINK","textSize":"XL"}')).toEqual({
+    expect(parsePrefs(null)).toEqual({ theme: 'HIGH_CONTRAST', textSize: 'NORMAL', voice: false });
+    expect(parsePrefs('{"theme":"PINK","textSize":"XL","voice":true}')).toEqual({
       theme: 'HIGH_CONTRAST',
       textSize: 'XL',
+      voice: true,
     });
     expect(parsePrefs('not json').theme).toBe('HIGH_CONTRAST');
     gatePrefs.set({ theme: 'NIGHT' });

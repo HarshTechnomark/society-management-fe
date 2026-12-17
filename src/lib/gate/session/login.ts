@@ -16,6 +16,7 @@ import { gateSignals } from '../api';
 import { gateConnectivity } from '../connectivity';
 import type { GateEngine } from '../engine.types';
 import { deleteVerifier, localPinMatches, saveVerifier } from './localGuards';
+import { handoverInbox } from '../records/handoverInbox';
 
 export const languageOf = (locale: UiLocale): GateLanguage => locale.slice(0, 2) as GateLanguage;
 
@@ -115,6 +116,8 @@ export async function shiftSignIn(
       /* the verifier is a convenience: the shift has started anyway */
     }
     if (gateConnectivity.getFacts().blocked === 'SESSION') gateConnectivity.unblock();
+    // 27.7: the handover summary is answered only here; keep it for the incoming guard (D26)
+    void handoverInbox.capture(engine, result).catch(() => undefined);
     return { ok: true, result };
   } catch (e) {
     const failure = loginFailureOf(e);

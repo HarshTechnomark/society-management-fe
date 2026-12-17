@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { FullMessages } from '@/components/common/FullMessages';
 import { AppGate } from '@/components/auth/AppGate';
 import { AdminShell } from '@/components/societies/admin/AdminShell';
 
@@ -6,6 +7,7 @@ import { AdminShell } from '@/components/societies/admin/AdminShell';
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <AppGate app="ADMIN">
+      <FullMessages />
       <AdminShell>{children}</AdminShell>
     </AppGate>
   );

@@ -11,12 +11,12 @@
  *   WATCH and name matches show a warning the guard confirms.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useGateNavigate } from '@/lib/gate/navigation';
 import { useGateEngine, useTakeover, useGateSession } from '@/lib/gate/GateProvider';
 import { actorOptions } from '@/lib/gate/session/handover';
 import { uuid } from '@/lib/gate/crypto';
 import type {
+  GuestParking,
   BootstrapBlacklistItem,
   BootstrapUnit,
   Destination,
@@ -45,6 +45,10 @@ import { maskMobile, normaliseMobile, normaliseVehicle } from './normalise';
 import { PhotoCapture } from './PhotoCapture';
 import { recentVisitors, type RecentVisitor } from './recent';
 import { useUnits } from './useUnits';
+import { GuestParkingPicker, guestParkingOf } from '../daily/GuestParkingPicker';
+import { HomeButton } from '../shell/GateLink';
+import { useResubmit } from '@/lib/gate/resubmit';
+import { ResendNote, resendOptions, useResendSource } from '../records/useResendSource';
 
 type Mode = WalkInBody['admitMode'];
 type FieldErrors = Partial<
@@ -65,14 +69,14 @@ const PURPOSES: MessageKey[] = [
   'gate.visitor.purpose.delivery',
   'gate.visitor.purpose.pickup',
 ];
-const PARKING_HOURS = [2, 4, 8];
 const NAME_RE = /^[\p{L}\p{M} .'-]{2,120}$/u;
 
 export function NewVisitorScreen() {
   const { t } = useT();
-  const router = useRouter();
   const go = useGateNavigate();
   const engine = useGateEngine();
+  const resubmit = useResubmit();
+  const resend = useResendSource('VISITOR_ENTRY_CREATE');
   const takeover = useTakeover();
   const online = useOnline();
   const fresh = useCacheFresh();
@@ -95,7 +99,7 @@ export function NewVisitorScreen() {
   const [purpose, setPurpose] = useState('');
   const [vehicle, setVehicle] = useState('');
   const [guestCount, setGuestCount] = useState(1);
-  const [parkingHours, setParkingHours] = useState<number | null>(null);
+  const [parking, setParking] = useState<GuestParking | null>(null);
   const [photoLocalId, setPhotoLocalId] = useState<string | null>(null);
   const [askPhoneName, setAskPhoneName] = useState(false);
   const [decidedByName, setDecidedByName] = useState('');
@@ -153,7 +157,7 @@ export function NewVisitorScreen() {
     setPurpose('');
     setVehicle('');
     setGuestCount(1);
-    setParkingHours(null);
+    setParking(null);
     dropDraftPhoto(photoLocalId);
     setPhotoLocalId(null);
     setAskPhoneName(false);
@@ -177,6 +181,27 @@ export function NewVisitorScreen() {
       setUnit(u);
     }
   };
+
+  // BR-27-31: "Edit and resubmit" from the Failure Queue opens this screen with the refused entry (set while
+  // rendering, once per item, after the flat list is loaded)
+  const [prefilled, setPrefilled] = useState<string | null>(null);
+  const src = resend.source;
+  if (src && !loading && prefilled !== src.clientEventId) {
+    setPrefilled(src.clientEventId);
+    const p = src.payload ?? {};
+    const str = (v: unknown) => (typeof v === 'string' ? v : '');
+    if ((VISITOR_TYPES as readonly string[]).includes(str(p.visitorType)))
+      setType(p.visitorType as VisitorType);
+    setName(str(p.name));
+    setMobile(str(p.mobile));
+    setPurpose(str(p.purpose));
+    setVehicle(str(p.vehicleNumber));
+    setGuestCount(typeof p.guestCount === 'number' ? p.guestCount : 1);
+    if (p.destination === 'UNIT' || p.destination === 'SOCIETY_OFFICE') setDestination(p.destination);
+    const first = Array.isArray(p.unitIds) ? (p.unitIds[0] as number | undefined) : undefined;
+    // a flat that is no longer active is not offered: the guard picks the right one
+    setUnit(first !== undefined ? (unitsById.get(first) ?? null) : null);
+  }
 
   const validate = (mode: Mode): FieldErrors => {
     const e: FieldErrors = {};
@@ -223,7 +248,7 @@ export function NewVisitorScreen() {
       ...(purpose.trim() ? { purpose: purpose.trim() } : {}),
       ...(guestCount > 1 ? { guestCount } : {}),
       ...(v ? { vehicleNumber: v } : {}),
-      ...(v && parkingHours && parkingFeature !== false ? { guestParking: { hours: parkingHours } } : {}),
+      ...(v && parkingFeature !== false ? guestParkingOf(parking) : {}),
     };
   };
 
@@ -260,15 +285,23 @@ export function NewVisitorScreen() {
       const res = await engine.sendDirect('VISITOR_ENTRY_CREATE', body, opts);
       const entry = res.entries[0];
       eventId.current = null;
-      if (entry) router.push(`/gate/visitors/${entry.id}${res.callFlat ? '?callFlat=1' : ''}`);
+      // asked online this time: the refused entry is replaced by this request
+      if (resend.source)
+        await engine
+          .discard(resend.source.clientEventId, 'MISTAKE', { linkedClientEventId: body.clientEventId })
+          .catch(() => undefined);
+      resend.done();
+      if (entry) go(`/gate/visitors/${entry.id}${res.callFlat ? '?callFlat=1' : ''}`);
       return;
     }
     if (photoLocalId) handedPhoto.current = photoLocalId;
-    const r = await engine.recordEvent('VISITOR_ENTRY_CREATE', body, {
+    const r = await resubmit.record('VISITOR_ENTRY_CREATE', body, {
       clientEventId: body.clientEventId,
       ...(photoLocalId ? { photoLocalId } : {}),
       ...actor,
+      ...resendOptions(resend.source),
     });
+    resend.done();
     if (r.status === 'REJECTED') {
       const e = r.error ?? { code: 'UNKNOWN_ERROR', status: 0 };
       // the photo was refused on the way: say so, not "take a photo"
@@ -336,11 +369,11 @@ export function NewVisitorScreen() {
       data-testid="gate-new-visitor"
     >
       <div className="flex items-center gap-3">
-        <button type="button" className="g-btn" onClick={() => router.push('/gate')}>
-          ← {t('gate.visitor.back')}
-        </button>
+        <HomeButton labelKey="gate.visitor.back" />
         <h1 className="text-[1.75rem] font-bold">{t('gate.visitor.title')}</h1>
       </div>
+      {resend.probe}
+      <ResendNote source={resend.source} />
 
       {recent.length > 0 && (
         <section aria-label={t('gate.visitor.recent.title')} className="min-w-0">
@@ -531,30 +564,7 @@ export function NewVisitorScreen() {
       </div>
 
       {parkingFeature !== false && normaliseVehicle(vehicle) && destination === 'UNIT' && (
-        <section className="flex flex-col gap-2" aria-label={t('gate.visitor.parking.label')}>
-          <span className="text-[1.125rem] font-semibold">{t('gate.visitor.parking.label')}</span>
-          <div className="flex flex-wrap gap-[var(--g-gap)]">
-            <button
-              type="button"
-              aria-pressed={parkingHours === null}
-              className={`g-btn ${parkingHours === null ? 'g-tone-blue' : ''}`}
-              onClick={() => setParkingHours(null)}
-            >
-              {t('gate.visitor.parking.none')}
-            </button>
-            {PARKING_HOURS.map(h => (
-              <button
-                key={h}
-                type="button"
-                aria-pressed={parkingHours === h}
-                className={`g-btn ${parkingHours === h ? 'g-tone-blue' : ''}`}
-                onClick={() => setParkingHours(h)}
-              >
-                {t('gate.visitor.parking.hours', { hours: h })}
-              </button>
-            ))}
-          </div>
-        </section>
+        <GuestParkingPicker value={parking} onChange={setParking} />
       )}
 
       <PhotoCapture photoLocalId={photoLocalId} onChange={setPhotoLocalId} required={needPhoto} />

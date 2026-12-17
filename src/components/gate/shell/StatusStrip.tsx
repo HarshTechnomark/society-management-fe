@@ -9,6 +9,8 @@ import { clockBanner } from '@/lib/gate/clock';
 import { useBattery, useCorrectedNow } from '@/lib/gate/device';
 import { useEngineState, useGateSession } from '@/lib/gate/GateProvider';
 import { LOCALE_NAMES, UI_LOCALES, setUiLocale, useT, type MessageKey } from '@/lib/i18n';
+import { useLogbookKeeper } from '../records/useLogbookKeeper';
+import { GateLink } from './GateLink';
 
 const noSubscribe = () => () => undefined;
 /** False while rendering on the server and hydrating, true after: the clock is rendered only then (no #418). */
@@ -40,6 +42,7 @@ export function StatusStrip() {
   const battery = useBattery();
   const now = useCorrectedNow();
   const mounted = useMounted();
+  useLogbookKeeper();
   const dotKind = syncDot(state.connectivity, state.counts);
   const dot = DOT[dotKind];
   const count = state.counts.failed > 0 ? state.counts.failed : state.counts.queued;
@@ -78,10 +81,25 @@ export function StatusStrip() {
           {session.acting ? t('gate.strip.guard', { name: session.acting.name }) : t('gate.strip.noGuard')}
         </p>
       </div>
-      <span role="status" aria-live="polite" className={`g-chip ${dot.tone}`} data-testid="gate-sync-dot">
-        <span aria-hidden="true">{dot.icon}</span>
-        {t(dot.key, { count })}
-      </span>
+      {session.phase === 'UNLOCKED' && session.guard ? (
+        // 27.7: the sync chip opens Sync Status, or the Failure Queue when something failed ("Failed (n)")
+        <GateLink
+          href={state.counts.failed > 0 ? '/gate/sync/failed' : '/gate/sync'}
+          className={`g-chip ${dot.tone} min-h-[3rem] underline underline-offset-2`}
+          data-testid="gate-sync-open"
+          aria-label={`${t(dot.key, { count })}. ${t(state.counts.failed > 0 ? 'gate.records.strip.failed' : 'gate.records.strip.sync')}`}
+        >
+          <span role="status" aria-live="polite" data-testid="gate-sync-dot" className="inline-flex gap-1">
+            <span aria-hidden="true">{dot.icon}</span>
+            {t(dot.key, { count })}
+          </span>
+        </GateLink>
+      ) : (
+        <span role="status" aria-live="polite" className={`g-chip ${dot.tone}`} data-testid="gate-sync-dot">
+          <span aria-hidden="true">{dot.icon}</span>
+          {t(dot.key, { count })}
+        </span>
+      )}
       {alsoWaiting && (
         <span className={`g-chip ${DOT.amber.tone}`} data-testid="gate-sync-waiting">
           <span aria-hidden="true">{DOT.amber.icon}</span>

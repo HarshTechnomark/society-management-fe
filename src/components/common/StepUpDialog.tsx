@@ -1,5 +1,5 @@
 'use client';
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/ui/Alert';
@@ -185,51 +185,5 @@ export function StepUpDialog({ open, onSuccess, onCancel }: Props) {
         </Button>
       )}
     </Modal>
-  );
-}
-
-interface StepUpCtx {
-  /** Opens the dialog and resolves true after a successful confirmation. */
-  requestStepUp: () => Promise<boolean>;
-}
-const Ctx = createContext<StepUpCtx>({ requestStepUp: async () => false });
-export const useStepUp = () => useContext(Ctx);
-
-/** Registers the dialog with the API client so a `401 REAUTH_REQUIRED` opens it and then retries the request. */
-export function StepUpProvider({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const resolver = useRef<((ok: boolean) => void) | null>(null);
-
-  const requestStepUp = useCallback(
-    () =>
-      new Promise<boolean>(resolve => {
-        // A second request while the dialog is open shares the same answer.
-        const prev = resolver.current;
-        resolver.current = ok => {
-          prev?.(ok);
-          resolve(ok);
-        };
-        setOpen(true);
-      }),
-    [],
-  );
-
-  useEffect(() => {
-    configureApiClient({ stepUp: requestStepUp });
-    return () => configureApiClient({ stepUp: null });
-  }, [requestStepUp]);
-
-  const finish = (ok: boolean) => {
-    setOpen(false);
-    const r = resolver.current;
-    resolver.current = null;
-    r?.(ok);
-  };
-
-  return (
-    <Ctx.Provider value={{ requestStepUp }}>
-      {children}
-      <StepUpDialog open={open} onSuccess={() => finish(true)} onCancel={() => finish(false)} />
-    </Ctx.Provider>
   );
 }

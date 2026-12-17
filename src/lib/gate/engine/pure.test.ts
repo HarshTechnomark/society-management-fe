@@ -14,7 +14,9 @@ import {
   maskMobile,
   routeFor,
   scrubPayload,
+  staffAlreadyInside,
 } from './pure';
+import { withFileId } from './media';
 
 describe('responses', () => {
   it('reads the entity id of each route shape', () => {
@@ -127,5 +129,40 @@ describe('codes', () => {
     expect(codeMessageKey('TARGET_REJECTED')).toBe('gate.code.TARGET_REJECTED');
     expect(codeMessageKey('SOMETHING_NEW')).toBe('gate.error.generic');
     expect(codeMessageKey(null)).toBe('gate.error.generic');
+  });
+
+  it('every known code has a text in all 4 languages', async () => {
+    const { CODE_KEYS, CLIENT_CODE } = await import('./pure');
+    expect(CODE_KEYS).toEqual(expect.arrayContaining(Object.values(CLIENT_CODE)));
+    for (const locale of ['en-IN', 'hi-IN', 'mr-IN', 'gu-IN']) {
+      const texts = (await import(`../../../../messages/${locale}.json`)).default as Record<string, string>;
+      for (const code of CODE_KEYS) expect(texts[`gate.code.${code}`], `${locale} ${code}`).toBeTruthy();
+    }
+  });
+});
+
+describe('27.5 rules', () => {
+  it('staff IN answered ALREADY_INSIDE is superseded only when the open visit began at or before it', () => {
+    const inside = [{ personType: 'HELP', personId: 7, inAt: '2026-12-16T08:00:00.000Z' }];
+    const p = (over: Record<string, unknown>) => ({
+      personType: 'HELP',
+      personId: 7,
+      direction: 'IN',
+      ...over,
+    });
+    expect(staffAlreadyInside(inside, p({ occurredAt: '2026-12-16T09:00:00.000Z' }), 'x')).toBe(true);
+    expect(staffAlreadyInside(inside, p({ occurredAt: '2026-12-16T07:00:00.000Z' }), 'x')).toBe(false);
+    expect(staffAlreadyInside(inside, p({}), '2026-12-16T08:00:00.000Z')).toBe(true);
+    expect(staffAlreadyInside(inside, p({ direction: 'OUT' }), '2026-12-16T09:00:00.000Z')).toBe(false);
+    expect(staffAlreadyInside(inside, p({ personType: 'STAFF' }), '2026-12-16T09:00:00.000Z')).toBe(false);
+  });
+
+  it('a building issue photo goes into fileIds, once', () => {
+    expect(withFileId({ urgency: 'NORMAL' }, 'BUILDING_ISSUE', 5)).toEqual({
+      urgency: 'NORMAL',
+      fileIds: [5],
+    });
+    expect(withFileId({ fileIds: [5] }, 'BUILDING_ISSUE', 5)).toEqual({ fileIds: [5] });
+    expect(withFileId({}, 'DELIVERY_RECEIVE', 5)).toEqual({ photoFileId: 5 });
   });
 });

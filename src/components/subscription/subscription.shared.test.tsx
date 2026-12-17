@@ -114,7 +114,8 @@ describe('global 402 handling', () => {
     await act(async () => {
       await api('/amenities').catch(() => null);
     });
-    expect(screen.getByRole('dialog', { name: 'Not in your plan' })).toBeInTheDocument();
+    // the dialog is a lazy chunk
+    expect(await screen.findByRole('dialog', { name: 'Not in your plan' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'See plans' })).toBeInTheDocument();
   });
 
@@ -125,7 +126,7 @@ describe('global 402 handling', () => {
     await act(async () => {
       await api('/x').catch(() => null);
     });
-    expect(screen.getByRole('dialog', { name: 'Not available in your plan' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Not available in your plan' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'See plans' })).toBeNull();
   });
 
@@ -138,6 +139,7 @@ describe('global 402 handling', () => {
     await act(async () => {
       await api('/x').catch(() => null);
     });
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'See plans' })).toBeNull();
   });
 

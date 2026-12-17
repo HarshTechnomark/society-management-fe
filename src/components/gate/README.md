@@ -216,3 +216,185 @@ loop), `refCache.ts` (bootstrap, vehicles, staff cards, readers), `media.ts` (ph
   and its 15-minute lockout, the language per guard, and the relief guard preselect survive a reload.
 - **Cache**: the `revoked` dataset keeps `{ passId, codeHashOffline }` (`GateCacheReader.revokedPasses?()`), so an offline check
   of a cancelled pass says "cancelled".
+
+## 27.5 Daily work (`src/components/gate/daily/*`, branch `tmp/27-5-fe`)
+
+Backend contract: gate-console README section 9. Reads and online-only calls are in `src/services/gate/daily.service.ts`
+(`gateDailyService`); queued writes go through the engine (`recordEvent`).
+
+- **Frame** (`DailyScreen`): "← Home" (`HomeButton`), title, hidden text when the plan feature or the permission is off.
+  `useCachedList(name, fetch)` keeps a sealed copy of each list in `drafts` (`__daily:<name>`; wiped with the other
+  reference data) for offline reading: notices, moves, renovations, amenityToday, deliveries, keysOut, issueCategories,
+  buildingNodes, couriers, guestSlots.
+- **Delivery** (`/gate/deliveries`): `DELIVERY_RECEIVE` / `DELIVERY_COLLECT` (4-digit code, checked at replay offline,
+  BR-27-53) / `DELIVERY_RETURN`, `targetClientEventId` for parcels received offline.
+- **Staff and help** (`/gate/staff`): search online, QR / passcode lookup, cached cards offline; IN / OUT as lane B
+  `STAFF_ENTRY`. Engine: a replayed IN answered `ALREADY_INSIDE` becomes SUPERSEDED `STAFF_ALREADY_INSIDE` when the open
+  visit began at or before it (text `gate.code.STAFF_ALREADY_INSIDE`).
+- **Vehicle lookup** (`/gate/vehicles`): the engine's vehicle cache (`engineCache.ts`), outdated after 24 h, locked when the
+  cache is not FRESH.
+- **Building issue** (`/gate/issues`): category, location (this gate = `device.gateId`, a tower, or the 12-character
+  sticker code), urgency, photo (`fileIds`); lane B `BUILDING_ISSUE`. A tower sends its BUILDING **location node** id
+  (`GET /locations`, readable with `gate.building_issues.create`, map cached as `buildingNodes`); a tower whose node is
+  not known is not offered (building ids are not node ids).
+- **Moves and renovations** (`/gate/moves`), **Amenity check-in** (`/gate/amenities`), **Guest parking**
+  (`/gate/parking/guests`): start / complete, check-in and guest check-in are online only. Their Idempotency-Key comes from
+  `useActionKey()` (`actionKey.ts`): made when the guard confirms, reused on every retry of the same route + body, new only
+  when the body changes or after success (the BE frees the key of a failed request). A 423 is shown, never queued.
+  Guest check-out is lane B `GUEST_PARKING_CHECK_OUT`; guest parking at walk-in / pass admit travels in the entry payload.
+- **Keys and cards** (`/gate/keys`, tile needs `gate.visitors.view`): `KEY_ISSUE` / `KEY_RETURN`; the Give a key tab and
+  the Key back button need `gate.visitors.edit`. Card lookup online only.
+- **Notices** (`/gate/notices`): last 20, pinned first, sealed copy offline.
+
+## 27.5 + 27.6 integration (`tmp/27-56-int-fe`)
+
+- **Navigation offline** (`lib/gate/navigation.ts`, `shell/GateLink.tsx`): every Home tile, "← Home" (`HomeButton`), the
+  roll-call banner link, the Vehicle → report link and the staff gate links are `GateLink`: `next/link` while online; when
+  offline the click is taken over (`offlineLinkClick`): full page load through the service worker, or stay without one.
+  Programmatic moves use `useGateNavigate()`. "Offline" = `navigator.onLine === false`, or the connectivity service's
+  probes failing 3 times in a row (wifi without internet). Patrol, Incident and Roll-call now have "← Home" too.
+- **Service worker** (`sw-rules.js` `GATE_ROUTES`, `gateAssetsIn`, `gateCacheKeys`): `GATE_WARM` also caches every
+  console screen and the `/_next/static/...` files its HTML names; an offline navigation matches the cached page with
+  `ignoreSearch` (`/gate/emergency?broadcast=2` opens the roll-call page), then the shell.
+- **Emergency banner offline**: the last `GET /gate/emergency-broadcasts/active` answer is sealed in `drafts`
+  (`__daily:broadcasts`); with a guard signed in but no server session (offline reload) the banner shows it until the
+  server answers otherwise.
+- **Edit and resubmit** (`lib/gate/resubmit.ts`, `useResubmit()`): a send for the same slot after a REJECTED one
+  discards the old item (MISTAKE, linked to the new one), BR-27-31.
+
+## 27.6 Safety (`src/components/gate/safety/*`, branch `tmp/27-6-fe`)
+
+Backend contract: gate-console README section 10. Reads and online-only writes are in `src/services/gate/safety.service.ts`
+(`gateSafetyService`); everything else goes through the engine.
+
+- **Safety layer** (`SafetyLayer`, mounted by `BannerStack` in the first slot, `enabled` = the guard's server session as the old
+  module 16 banner had it): `EmergencyBanner` + `SosWatcher`. Polling (`usePoll`: only ONLINE / DEGRADED and visible, one call at a
+  time): SOS 10 s (5 s while an SOS is on screen), broadcasts 15 s, roll-call 10 s, patrol rounds 300 s.
+- **SOS** (`SosWatcher`, `SosCard`, `sosState.ts`): a RAISED alert (not acknowledged, raised or closed here) is a red full-screen
+  `alertdialog` at `z-[70]` (over the takeover layer and the Lock screen); on the Lock screen only "Unlock to respond". Alarm
+  (`alarm.ts`): generated Web Audio siren (the shift-login `gateAudioContext()` or a new one), loops, Silence, re-sounds every 30 s
+  while RAISED, vibrates `[600, 300, 600]`, "Sound is blocked. Tap here."; flash honours reduced motion. `safetyEnv.alarm` is
+  replaced in tests. Acknowledge = `SlideToConfirm` (slide, hold 1.5 s, keys, TalkBack click) → `SOS_ACK` (`targetId`); responder
+  status online only for `acknowledgedByUserId`; resolve → `SOS_RESOLVE`. `EmergencyProfile` is memory only (gone on close, resolve,
+  lock). `sosBus`: the 27.4 tile marks its own online SOS (no alarm) and asks for a refetch; the SOS Offline screen can close a
+  queued SOS (`SosOfflineClose`, `targetClientEventId`).
+- **Roll-call** (`/gate/emergency?broadcast=<id>`, `RollCallScreen`): flats by tower and floor, masked contacts, Safe / Need help (5+
+  characters) as lane B `EMERGENCY_RESPONSE` (new outbox type, `targetId` = broadcast; refused while OFFLINE).
+- **Patrol** (`/gate/patrol`): rounds sealed in `drafts` `safety.patrol` with token → checkpoint id learned from applied scans;
+  `CheckpointScan` (QR `BarcodeDetector`, `NDEFReader`, typed code; `markGateActivity()` every 5 s); `PATROL_SCAN` with the first
+  evidence photo as `photoLocalId`.
+- **Incident** (`/gate/incident`): `INCIDENT_CREATE`, photos 2-5 as `RecordOptions.morePhotoLocalIds` (engine: uploaded before the
+  item, added to `fileIds`). `IncidentOfferButton({ view })` (for the 27.7 Failure Queue) puts `incidentOffer(view)` in
+  `incidentDraft` and opens the form prefilled.
+- Engine additions: `isDoneConflict` includes `SOS_ALREADY_ACKNOWLEDGED` (a replayed ack is CONFLICT = done, text
+  `gate.code.SOS_ALREADY_ACKNOWLEDGED`). Texts: `gate.safety.*`.
+
+## 27.7 Shift records and sync screens (`src/components/gate/records/*`, `src/lib/gate/records/*`, branch `tmp/27-7-fe`)
+
+Backend contract: gate-console README section 11. Texts: `gate.records.*` (4 languages); admin texts are English.
+
+- **Logbook** (`/gate/logbook`, `LogbookScreen`): `GET /gate/visitors/entries` with all 8 statuses, 20 a page, `from` /
+  `to` of the chosen society day, `q`; merged (`mergeLogbook`, `lib/gate/records/logbook.ts`) with this tablet's events
+  (outbox + 7-day copies in the `logbook` store: `clientEventId` → sealed `LocalLogEntry`, `entry:<id>` → sealed server
+  row). A local visitor event the server already lists (APPLIED / CONFLICT / SUPERSEDED on a listed entry) is dropped.
+  Offline: local part + stored pages with "may be outdated". `useLogbookKeeper()` (mounted by `StatusStrip`) copies
+  outbox items into the store on start and 5 s after items settle.
+- **Shift Handover** (`/gate/handover`): `EndShiftForm` (exported from `auth/EndShiftButton.tsx`, also inside the
+  End shift dialog) adds "hand over to" (`GET /gate/shift/guards`, cached tiles offline; empty = any guard) and the
+  volume check (BR-27-58); Shift Login then preselects the chosen guard. `shiftSignIn` hands every login answer to
+  `handoverInbox.capture` (`lib/gate/records/handoverInbox.ts`): `pendingHandover` is kept in memory and sealed in
+  `drafts` `__records:handover` until acknowledged, refused (409 / 404 / 403: hidden) or 12 hours old.
+  `HandoverInboxCard` (Gate Home and this screen) shows it to that guard only. `ReliefHandoverCard`: the relief guard
+  of an offline shift change reads the stored `SHIFT_END` note and checklist.
+- **Sync Status** (`/gate/sync`): counts per state, oldest age, last sync, connectivity, clock trust and offset, data
+  ages (reference, vehicles, history), conflict list, `GET /gate/sync/batches` (sealed copy `__records:batches`),
+  Sync now. The strip sync chip is a link (UNLOCKED only): Failure Queue when `counts.failed > 0`, else Sync Status.
+- **Failure Queue** (`/gate/sync/failed`): REJECTED + EXPIRED, then CONFLICT. Actions per `failureActions`
+  (`lib/gate/records/failures.ts`): Retry (PERMISSION_DENIED / FEATURE_NOT_IN_PLAN after "ask your supervisor"),
+  Edit and resend (create types with a fixable code; see "27.7 + 27.8 integration" below for the prefilled screens),
+  Discard with a reason chip, `IncidentOfferButton`, paper register (print / share as text,
+  masked mobiles) for EXPIRED.
+- **Admin** (`components/security/SyncHealthTab.tsx`, `ConsoleSettingsTab.tsx`, `services/securitySync.service.ts`):
+  Security tabs `sync` and `console` (area guards). `?tab=sync&batchId=<id>` opens the drawer.
+
+## 27.8 Device behaviour, languages and quality (`src/components/gate/device/*`, `src/lib/gate/behaviour/*`, branch `tmp/27-8-fe`)
+
+Backend contract: gate-console README section 11.5 (`GET /gate/console/config` `settings`, `app`). Texts: `gate.device.*` (4 languages).
+
+- **Settings** (`/gate/settings`, More tile): language (saved per guard on this tablet by `session/persist.ts`), theme (High
+  contrast default, Auto 06:30-18:30 society time, Day, Night), text size (Normal / Large / Extra large, 4 → 2 → 1 columns),
+  test sound (generated tone; "Sound is blocked" when the audio context stays suspended; the volume cannot be read), voice
+  prompts (`speechSynthesis`, off by default, only when the language has a voice), animations state, permissions
+  (`KioskChecklist` with "Fix"), this tablet (name, society, gate, `GATE_APP_VERSION`, last sync, storage estimate, outbox /
+  media quota, persisted storage), About (running / newest version, Update now, Check for updates). Theme, text size and
+  voice are kept for the tablet (`gatePrefs`, `localStorage` `sa_gate_prefs`, new field `voice`).
+- **Emergency Contacts** (`/gate/emergency-contacts`, More tile): 112, 100, 101, 108 and `settings.emergencyContacts` from
+  the engine's cached config, `tel:` buttons, offline note. The SOS Offline screen keeps its own list (27.4).
+- **Updates** (`behaviour/update.ts`, `device/DeviceEffects.tsx`, mounted by `GateShell`): `public/sw.js` install no
+  longer calls `skipWaiting()` while a console tab is open (same as a resident tab); the page sees the waiting worker
+  (`watchServiceWorkerUpdates` → `gateUpdate`) and `applyUpdate` posts `SKIP_WAITING`, then reloads on
+  `controllerchange` (4 s fallback). Applied by itself only on Gate Home, UNLOCKED, ONLINE, `counts.queued === 0`, no
+  takeover and no `alertdialog` (`canApplySoftUpdate`); Update now in Settings at any time. `updateStatus`: running <
+  `minAppVersion` → blocking Update Required card (SOS tile inside, z-60, under the SOS alert) and the waiting version
+  is applied as soon as no takeover is open; running < `latestAppVersion` or a waiting worker → blue banner, and the
+  browser is asked to look for the new worker (`registration.update()`). The one version constant stays
+  `GATE_APP_VERSION` (`NEXT_PUBLIC_GATE_APP_VERSION`, default `1.0.0`).
+- **Power and storage** (`behaviour/power.ts`): `batteryLevel` (LOW < 20 %, CRITICAL < 10 %, not while charging; banners
+  were already in `bannersFor`), `motionState` (system reduce motion or CRITICAL battery → `data-gate-motion="off"` on the
+  shell root, CSS already there), `storageWarning` → new banner `storage` (red "Storage full" at 100 % of the outbox or
+  media quota, amber at 80 %, amber below 50 MB free). Wake lock (`session/wakeLock.ts`, re-requested on
+  visibility), fullscreen / kiosk (`SessionEffects`), `navigator.storage.persist()` (pairing and engine start) and the
+  10-minute estimate (engine) were already built.
+- **Sound** (`behaviour/sound.ts`): tones `approved`, `denied`, `alert` (generated, nothing to precache); the takeover
+  layer plays them for Approved, Denied, Timed out and Blacklist and speaks the title when voice prompts are on.
+- **Accessibility** (`device/a11y.test.tsx`): every button, link and field of Gate Home, Settings, Emergency Contacts,
+  Sync Status and Failure Queue has an accessible name; the strip status and banners are live regions; theme contrast
+  from `gate.css` (AA 4.5:1 Day / Night, AAA 7:1 High contrast). New `--g-bad-solid` (white text on SOS red reached only
+  2.3:1 in Night) used by the SOS quick button and the pairing "start over" button.
+- **Not verified here**: the BR-27-64 budgets (first screen ≤ 250 KB gzip, route chunks ≤ 80 KB, QR ≤ 120 KB, cold start,
+  INP, IndexedDB timings, heap) need a `next build` and the reference device; QR decoding is already a lazy chunk in all
+  three scanners. TalkBack, focus order at 200 % text and real 48 px sizes need a device pass (T27-42, T27-43). Self-hosted
+  Noto fonts (BR-27-55) and Workbox's versioned precache manifest (BR-27-66) are not built.
+
+## 27.7 + 27.8 integration (`tmp/27-78-int-fe`)
+
+- **Edit and resubmit** (BR-27-31): the Failure Queue opens the original screen prefilled where it has one
+  (`RESEND_SCREENS` / `resendHref` in `lib/gate/records/failures.ts`: New visitor `/gate/visitors/new`, Parcels
+  `/gate/deliveries` (Receive tab), Building issue `/gate/issues`, each `?resend=<clientEventId>`, a `GateLink`, so it
+  works offline through `ignoreSearch`). The screen reads the REJECTED item with `useResendSource(type)`
+  (`components/gate/records/useResendSource.tsx`; the query is read in a small Suspense child so the page stays
+  prerendered), shows `ResendNote`, and saves through `useResubmit().record(type, body, { ...resendOptions(source) })`.
+  A flat, category or tower that is gone stays empty for the guard to choose; the photo is taken again. Other create
+  types keep the inline form (flat and text fields), also through `useResubmit`. Either way the old item is DISCARDED
+  (MISTAKE, `linkedClientEventId` = the new item), also when the corrected event is refused again.
+- **Original time kept** (BR-27-22 "never changed", 5.9 "a new id and the original `deviceRecordedAt`"): new
+  `RecordOptions.deviceRecordedAt`; a resend is a new event with a new `clientEventId` and the refused item's time, so
+  the entry keeps the time it happened and the 72-hour limit (BR-27-30) still counts from it. `editedPayload` keeps the
+  `clientEventId` / `deviceRecordedAt` keys (blank, filled by the engine) where the route body had them.
+- **Updates keep the outbox** (BR-27-66): `applyUpdate({ settle })` waits (at most 3 s, `settleEngine`) for the engine's
+  send in flight before `SKIP_WAITING`; the outbox is in IndexedDB (migrations never drop it), and an item left SENDING
+  goes back to PENDING when the engine opens again (`behaviour/update.engine.test.ts`: queued and cut sends survive
+  the reload and are applied once).
+- **Service worker**: `GATE_ROUTES` now also has `/gate/logbook`, `/gate/handover`, `/gate/sync`, `/gate/sync/failed`,
+  `/gate/settings` and `/gate/emergency-contacts`. Install waits while a console tab is open (27.8) next to the B4
+  pre-cache.
+- **SOS red**: `.g-sos-takeover` uses `--g-bad-solid` (Day / Night #b3261e 6.5:1, High contrast #8a0f0a 10:1).
+- **Console texts only** (BR-27-64 first screen): the console uses `public/gate-i18n/<locale>.json` (every `gate.*`
+  key plus the other keys a module reachable from `src/app/(gate)` names; 1127 of 2601 keys), made by
+  `node scripts/gate-messages.mjs`. English is bundled; Hindi, Marathi and Gujarati are fetched from that stable address
+  when chosen. The service worker lists them (`sw-rules.js` `GATE_TEXTS`): precached at install on the gate host and
+  on every console start (`GATE_WARM`), network first with the cached copy offline, so a language change at shift
+  change works without internet. `GateShell` imports `lib/i18n/gateMessages`; `AppGate` and `FullMessages` (every other
+  route group) import `lib/i18n/fullMessages`; the full set wins when both are loaded. After adding a key used by
+  console code, run the script: `lib/i18n/gateBundle.test.ts` fails while the files are out of date or a console module
+  names a key outside the bundle.
+- **Lazy console code** (`shell/lazy.ts`): Pairing, Device Revoked, `DeviceEffects` (updates), the sound helpers and the
+  logbook copies load when first used and are fetched once the console is idle (`prefetchGateChunks`), so the worker
+  has them cached before the tablet goes offline. Gate Home imports `auth/EndShiftButton` (not the `auth` barrel) and
+  `records/HandoverInboxCard` (not the whole Handover screen); drafts are in `records/drafts.ts`, the pure update rules
+  in `behaviour/updateStatus.ts`, the interim engine in `interimEngine.ts` (tests only), the staff "inside now" mapper
+  in `services/staffInsideMapper.ts`. Shared: the step-up dialog (`common/StepUpProvider`) and the "not in your plan"
+  dialog (`subscription/PaymentRequiredModal`) are lazy chunks loaded when they open.
+- **Budget** (`next build`, gzip, module scripts; the 38.6 KB `noModule` polyfill is not loaded by Chrome): Gate Home
+  227.0 KB; with a chosen language's texts 246.3 (Hindi), 246.2 (Marathi), 246.0 (Gujarati); limit 250. Largest
+  route chunk 25.0 KB (limit 80).

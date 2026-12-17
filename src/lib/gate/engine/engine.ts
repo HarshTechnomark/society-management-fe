@@ -354,7 +354,7 @@ export function createGateEngine(deps: EngineDeps = {}): RealGateEngine {
   async function record<T extends OutboxItemType>(
     type: T,
     payload: OutboxPayload<T>,
-    o: RecordOptions & { deviceRecordedAt?: string } = {},
+    o: RecordOptions = {},
   ): Promise<RecordResult<T>> {
     await ready();
     const clientEventId = o.clientEventId ?? uuid();
@@ -396,6 +396,7 @@ export function createGateEngine(deps: EngineDeps = {}): RealGateEngine {
         targetClientEventId: o.targetClientEventId ?? null,
         targetId,
         photoLocalId: o.photoLocalId ?? null,
+        morePhotoLocalIds: type === 'INCIDENT_CREATE' ? o.morePhotoLocalIds : undefined,
         timeSuspect: snap.jumpAt !== null,
         secret: { payload: body, route: resolved ? routeFor(type, targetId)! : route },
         ignoreQuota: SELF_QUOTA_FREE.includes(type) || (o.direct === false && !!o.deviceRecordedAt),
@@ -842,6 +843,7 @@ export function createGateEngine(deps: EngineDeps = {}): RealGateEngine {
       config = ((await g('lastConfig')) as ConsoleConfig | undefined) ?? null;
       lastBootstrapAt = (await g('lastBootstrapAt')) ?? null;
       notPairedAt = (await g('notPairedAt')) ?? null;
+      mem.lastSyncAt ??= (await g('lastSyncAt')) ?? null;
       const vs = await g('vehiclesSince');
       vehiclesAt = vs ? Date.parse(vs) : null;
       revoked = (await g('deviceId')) === undefined && !!(await db.get('keys', 'quarantine_wrap'));

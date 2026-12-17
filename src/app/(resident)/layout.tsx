@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { FullMessages } from '@/components/common/FullMessages';
 import { AppGate } from '@/components/auth/AppGate';
 import { EmergencyTakeover } from '@/components/communication/resident/EmergencyTakeover';
 import { ResidentShell } from '@/components/resident/shell/ResidentShell';
@@ -18,6 +19,7 @@ export const metadata: Metadata = {
 export default function ResidentLayout({ children }: { children: ReactNode }) {
   return (
     <AppGate app="RESIDENT">
+      <FullMessages />
       <ResidentShell>{children}</ResidentShell>
       <EmergencyTakeover />
     </AppGate>

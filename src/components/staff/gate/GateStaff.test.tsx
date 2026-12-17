@@ -329,6 +329,19 @@ describe('Inside now (11.3)', () => {
     expect(api.calls.filter(c => c.path === '/gate/staff/inside').length).toBe(2);
   });
 
+  it('offline: a plain sentence, the entry screen link and Home (no generic error)', async () => {
+    show(<GateInsideScreen />, {});
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))),
+    );
+    expect(await screen.findByTestId('gate-staff-inside-offline')).toHaveTextContent(
+      'The staff inside list needs the internet.',
+    );
+    expect(screen.getByTestId('gate-home-link')).toHaveAttribute('href', '/gate');
+    expect(screen.queryByText(/Something went wrong/)).toBeNull();
+  });
+
   it('shows the error of a failed Mark out', async () => {
     show(<GateInsideScreen />, {
       'GET /gate/staff/inside': inside,

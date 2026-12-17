@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/apiClient';
-import { routeOf } from './engineFactory';
+import { routeOf } from './interimEngine';
 import { GateOfflineError } from './errors';
 import { createFakeEngine } from './fakeEngine';
 

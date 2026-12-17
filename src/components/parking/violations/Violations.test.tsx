@@ -5,7 +5,7 @@ import { ToastProvider } from '@/components/ui/Toast';
 import { configureApiClient } from '@/lib/apiClient';
 import { setMe } from '@/lib/auth';
 import { configureFileUploader } from '@/lib/fileUpload';
-import { err, mockApi, navigationMock, ok, resetAll, sampleMe } from '@/test/helpers';
+import { err, mockApi, navigationMock, ok, resetAll, sampleMe, search } from '@/test/helpers';
 import {
   againstRaw,
   createdRaw,
@@ -414,6 +414,17 @@ describe('guard Report violation (11.3)', () => {
     await userEvent.selectOptions(screen.getByLabelText('Type'), 'BLOCKING');
     await waitFor(() => expect(gateUrls(api).at(-1)!.searchParams.get('violationType')).toBe('BLOCKING'));
     expect(gateUrls(api).at(-1)!.searchParams.get('page')).toBe('1');
+  });
+
+  it('starts with the plate from the vehicle lookup (?regNo=) and has a Home link', async () => {
+    search.current = new URLSearchParams('regNo=KA01ZZ9999');
+    try {
+      show(<GateReportViolationScreen />, {}, ['gate.vehicles.create'], [FINES]);
+      expect(await screen.findByLabelText(/Vehicle number/)).toHaveValue('KA01ZZ9999');
+      expect(screen.getByTestId('gate-home-link')).toHaveAttribute('href', '/gate');
+    } finally {
+      search.current = new URLSearchParams();
+    }
   });
 
   it('reports without listing when the guard lacks gate.vehicles.view', async () => {
